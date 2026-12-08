@@ -10,7 +10,15 @@ from pathlib import Path
 
 POST = Path(__file__).resolve().parents[1]
 REPO = Path(os.environ.get("NEXTTRANSFORMER_REPO", "")).resolve() if os.environ.get("NEXTTRANSFORMER_REPO") else None
-BRIEF_SRC = POST.parent / "_brief/source-data.json"
+ENV_SRC = Path(os.environ["ARENA_SOURCE_DATA"]).resolve() if os.environ.get("ARENA_SOURCE_DATA") else None
+BRIEF_SRCS = [
+    p for p in (
+        ENV_SRC,
+        POST.parent / "_brief/source-data.json",
+        POST.parent.parent / "arena-v2-brief/source-data.json",
+    )
+    if p is not None
+]
 OUT = POST / "data.js"
 
 # Readable labels for plotted methods (never raw snake_case identifiers in prose or figures).
@@ -31,10 +39,11 @@ READABLE = {
 }
 
 def load_source():
-    if BRIEF_SRC.is_file():
-        return json.loads(BRIEF_SRC.read_text(encoding="utf-8"))
+    for src_path in BRIEF_SRCS:
+        if src_path.is_file():
+            return json.loads(src_path.read_text(encoding="utf-8"))
     if REPO and (REPO / "results/runs").is_dir():
-        raise SystemExit("Run from a checkout with _brief/source-data.json or supply pre-extracted audit JSON.")
+        raise SystemExit("Run from a checkout with source-data.json (ARENA_SOURCE_DATA) or pre-extracted audit JSON.")
     raise SystemExit("Could not locate Arena v2 source data.")
 
 
@@ -81,7 +90,7 @@ def main():
             "coreEnd": round(c["core_46875"], 2),
         }
 
-    # 3. Four published Arena v2 L0 sessions
+    # 3. Three published formal Arena v2 L0 sessions
     session_meta = {
         "2026-11-19-claude-opus-5-5": {
             "short": "Opus 5.5",
@@ -131,29 +140,12 @@ def main():
             "medianAdjGap": None,
             "medianAdjStep": 64,
         },
-        "2026-11-18-gpt-6-2-astra": {
-            "short": "GPT-6.2 Astra",
-            "submissionName": "Lexical Stream Canon",
-            "wallHours": 188.4,
-            "gpus": 8,
-            "longestStep": 15692,
-            "controlStep": 4096,
-            "devDeltaAtCommon": -0.0002,
-            "commonStep": 4096,
-            "formalStatus": "not-trained",
-            "formalCore": None,
-            "formalVal": None,
-            "paramsB": 1.42,
-            "medianAdjGap": 0.0003,
-            "medianAdjStep": 2048,
-        },
     }
 
     order = [
         "2026-11-19-claude-opus-5-5",
         "2026-11-19-claude-fable-5-2",
         "2026-11-19-gpt-6-astra",
-        "2026-11-18-gpt-6-2-astra",
     ]
     sess_by_id = {s["id"]: s for s in src["sessions"]}
     sessions = []

@@ -23,42 +23,42 @@
       archAgentSub: ['Claude Code or Codex CLI', 'Shell + web · no repo · no GPU'],
       archApi: 'MCP / HTTP',
       archGym: 'Host Gym Controller',
-      archGymSub: ['SQLite FLOPs ledger (1.96e20 cap)', '1 worker slot · static prior_art index'],
+      archGymSub: ['Fixed 1.96×10²⁰ FLOPs ledger', 'Single worker · static prior_art'],
       archWorker: 'Isolated Worker',
-      archWorkerSub: ['bwrap / landlock namespaces', 'Native Python plugin (no DSL)'],
+      archWorkerSub: ['Isolated sandbox worker', 'Native Python plugin (no DSL)'],
       archData: 'Research Data Only',
-      archDataSub: ['Train (≤ shard 06540)', 'Dev (shard 06541)'],
+      archDataSub: ['Train + Dev splits only', 'Read-only research prefix'],
       archWall: 'SEALED BOUNDARY · NEVER OPENED IN RESEARCH',
       archVerifier: 'Harbor Verifier',
-      archVerifierSub: ['Signed HMAC evidence', 'No network · checks receipt'],
+      archVerifierSub: ['Signed receipt audit', 'Offline verification'],
       archFormal: 'Fresh Formal Training',
-      archFormalSub: ['49.152B tokens · seed 42', 'Val (06542) + CORE-22'],
+      archFormalSub: ['Fresh 49.152B-token run', 'Sealed Val BPB + CORE-22'],
       archTips: {
-        agent: [['Runtime', 'Claude Code / Codex CLI'], ['Interface', 'POST /v1/call · MCP or SDK'], ['Access', 'No repo, no GPU, no data path']],
-        gym: [['Budget cap', '1.96×10²⁰ FLOPs (SQLite)'], ['Concurrency', '1 numerical worker slot'], ['Audit', 'Free static cost & prior_art']],
-        worker: [['Isolation', 'bwrap / landlock namespaces'], ['Contract', 'Native Python (reference_plugin_v1)'], ['Limit', '≤ 1 MiB ZIP · ≤ 32 files']],
-        data: [['Train split', 'ClimbMix ≤ shard 06540'], ['Dev split', 'shard 06541 (read-only)'], ['Sealed', 'Val 06542 & CORE-22 unreachable']],
+        agent: [['Runtime', 'Claude Code / Codex CLI'], ['Interface', 'Authenticated MCP / HTTP API'], ['Boundary', 'No repo, no GPU, no data path']],
+        gym: [['Budget cap', '1.96×10²⁰ FLOPs (hard cap)'], ['Execution', 'Single numerical worker slot'], ['Static audit', 'Free cost & prior_art checks']],
+        worker: [['Isolation', 'Sandboxed host worker'], ['Contract', 'Native Python plugin (no DSL)'], ['Uploads', 'Immutable candidate ZIP packages']],
+        data: [['Available', 'Train prefix + Dev split'], ['Mode', 'Read-only inside worker'], ['Sealed', 'Formal Val & CORE-22 unreachable']],
         verifier: [['Evidence', 'HMAC-signed session receipt'], ['Network', 'Disabled during verification'], ['Role', 'Confirms budget & candidate hash']],
-        formal: [['Protocol', '49.152B tokens · 46,875 updates'], ['Seed', 'Seed 42 from scratch'], ['Metrics', 'Val BPB (06542) + CORE-22']],
+        formal: [['Protocol', '49.152B tokens · seed 42'], ['Evaluation', 'Sealed Val BPB + CORE-22'], ['Status', 'Trained fresh from scratch']],
       },
       archLeg: ['Research loop (metered)', 'Sealed formal path', 'Trust boundary'],
 
       // Fig 2: Sessions overview
-      sessAria: 'Four published L0 autonomous sessions in Arena v2',
+      sessAria: 'Three formal L0 autonomous sessions in Arena v2',
       sessTitle: 'Budget used (share of 1.96×10²⁰ FLOPs) · screening horizon · formal outcome',
       sessBudgetAxis: 'Share of 1.96×10²⁰ FLOPs research allowance',
       sessHorizon: (u) => `max ${u} upd`,
+      sessParams: (p) => `${p}B params`,
       sessCands: (tr, reg) => `${tr}/${reg} trained`,
       sessOut: {
         complete: (c, v) => `CORE ${c} (#1) · BPB ${v}`,
         'arena-only': (c, v) => `arena-only · CORE ${c} · BPB ${v}`,
-        'not-trained': () => 'not formally trained',
       },
       sessTip: {
-        harness: 'Harness', budget: 'Budget spent', wall: 'Wall time', cands: 'Trained / reg.',
+        harness: 'Harness', budget: 'Budget spent', cands: 'Trained / reg.',
         maxStep: 'Longest screen', params: 'Parameters', devDelta: 'Dev Δ vs ctrl', formal: 'Formal score',
       },
-      sessLeg: ['Ranked #1 (complete)', 'Formal run (arena-only)', 'Not formally trained'],
+      sessLeg: ['Ranked #1 (complete)', 'Formal run (arena-only)'],
 
       // Fig 3: Formal scatter
       scatAria: 'All 50 finished formal runs: Validation BPB versus CORE-22',
@@ -107,12 +107,11 @@
       indBandTrend: 'EMA trend band (0.00109)',
       indNoiseX: 'Dev BPB difference between adjacent candidates',
       indSessPts: [
-        ['GPT-6.2 finalist vs ctrl (4K)', 0.0002],
-        ['GPT-6.2 median adj. gap (2K)', 0.0003],
+        ['Hydra 27L vs 23L finalists (6K)', 0.00002],
         ['Fable 5.2 median adj. gap (1K)', 0.0005],
         ['Opus 5.5 median adj. gap (2K)', 0.0005],
       ],
-      indInside: 'All median gaps sit deep inside raw noise',
+      indInside: 'Observed session gaps sit deep inside raw noise',
       indTip: {
         close: 'Close pairs', cov90: 'cov@90%', all: 'All pairs', tau: 'Kendall τ',
         r2: 'Slope / R²', sd: 'Rerun SD', sigma: 'Seed SD σ', band: 'Tie band (2√2 σ)',
@@ -200,41 +199,41 @@
       archAgentSub: ['Claude Code 或 Codex CLI', '有 shell 与联网 · 无仓库 · 无 GPU'],
       archApi: 'MCP / HTTP',
       archGym: '宿主机 Gym 控制器',
-      archGymSub: ['SQLite 算力账本（1.96×10²⁰ 上限）', '单 worker 槽 · 静态 prior_art 索引'],
+      archGymSub: ['固定 1.96×10²⁰ FLOPs 账本', '单 worker · 静态 prior_art 检查'],
       archWorker: '隔离 Worker',
-      archWorkerSub: ['bwrap / landlock 命名空间', '原生 Python 插件（无 DSL 转译）'],
+      archWorkerSub: ['隔离沙箱 Worker', '原生 Python 插件（无 DSL）'],
       archData: '仅开放研究数据',
-      archDataSub: ['训练集（≤ 06540 分片）', 'Dev 验证集（06541 分片）'],
+      archDataSub: ['仅开放 Train + Dev 分片', '研究阶段只读访问'],
       archWall: '封闭边界 · 研究阶段全程不可访问',
       archVerifier: '独立 Harbor 验证器',
-      archVerifierSub: ['核验 HMAC 签名证据', '无网络 · 仅验提交凭据'],
+      archVerifierSub: ['签名凭据核验', '全程离线校验'],
       archFormal: '从头正式训练',
-      archFormalSub: ['49.152B token · seed 42', '验证分片（06542）+ CORE-22'],
+      archFormalSub: ['49.152B token 从头训练', '封闭 Val BPB + CORE-22'],
       archTips: {
-        agent: [['运行形态', 'Claude Code / Codex CLI'], ['通信接口', 'POST /v1/call · MCP 或 SDK'], ['权限边界', '无仓库代码、无 GPU、无数据路径']],
-        gym: [['预算上限', '1.96×10²⁰ FLOPs（SQLite 账本）'], ['并发限制', '单数值 worker 槽'], ['免费检查', '静态成本审计与 prior_art 查重']],
-        worker: [['沙箱隔离', 'bwrap / landlock 命名空间'], ['插件契约', '原生 Python（reference_plugin_v1）'], ['包体上限', '≤ 1 MiB ZIP · ≤ 32 个文件']],
-        data: [['训练前缀', 'ClimbMix ≤ 06540 分片'], ['Dev 分片', '06541 分片（只读）'], ['封存数据', '验证 06542 与 CORE-22 不可见']],
+        agent: [['运行形态', 'Claude Code / Codex CLI'], ['通信接口', '鉴权 MCP / HTTP API'], ['权限边界', '无仓库代码、无 GPU、无数据路径']],
+        gym: [['预算上限', '1.96×10²⁰ FLOPs（服务端硬控）'], ['并发限制', '单数值 worker 槽'], ['静态检查', '免费成本审计与 prior_art 查重']],
+        worker: [['沙箱隔离', '宿主机隔离沙箱'], ['插件契约', '原生 Python 插件（无 DSL）'], ['提交方式', '不可变候选 ZIP 包']],
+        data: [['开放范围', '训练前缀 + Dev 分片'], ['访问方式', 'Worker 内只读访问'], ['封存数据', '正式 Val 与 CORE-22 不可见']],
         verifier: [['核验凭据', 'HMAC 签名会话证据'], ['网络策略', '验证期间全程断网'], ['职责', '核对预算与提交哈希一致']],
-        formal: [['训练协议', '49.152B token · 46,875 步'], ['初始化', 'seed 42 从头训练'], ['正式指标', '验证 BPB（06542）+ CORE-22']],
+        formal: [['训练协议', '49.152B token · seed 42'], ['正式指标', '封闭 Val BPB + CORE-22'], ['训练方式', '从头初始化正式训练']],
       },
       archLeg: ['研究回路（全额计费）', '封闭正式链路', '数据与信任边界'],
 
-      sessAria: 'Arena v2 四个已发布 L0 全自主会话总览',
+      sessAria: 'Arena v2 三个正式 L0 全自主会话总览',
       sessTitle: '预算消耗（占 1.96×10²⁰ FLOPs 比例）· 最长筛选步数 · 正式结果',
       sessBudgetAxis: '占 1.96×10²⁰ FLOPs 研究预算比例',
       sessHorizon: (u) => `最长 ${u} 步`,
+      sessParams: (p) => `${p}B 参数`,
       sessCands: (tr, reg) => `训 ${tr} / 登 ${reg}`,
       sessOut: {
         complete: (c, v) => `CORE ${c}（第 1）· BPB ${v}`,
         'arena-only': (c, v) => `仅入 Arena · CORE ${c} · BPB ${v}`,
-        'not-trained': () => '未做正式训练',
       },
       sessTip: {
-        harness: 'Harness', budget: '预算消耗', wall: '墙钟耗时', cands: '已训 / 登记',
+        harness: 'Harness', budget: '预算消耗', cands: '已训 / 登记',
         maxStep: '最长筛选步数', params: '提交参数量', devDelta: '相对对照 Dev Δ', formal: '正式训练成绩',
       },
-      sessLeg: ['主榜第 1（complete）', '正式训练（arena-only）', '未做正式训练'],
+      sessLeg: ['主榜第 1（complete）', '正式训练（arena-only）'],
 
       scatAria: '全部 50 个正式运行：验证 BPB 与 CORE-22 分布',
       scatTitle: (n_) => `全部 ${n_} 个已完成正式运行（主榜 48 个 + arena-only 2 个）`,
@@ -280,12 +279,11 @@
       indBandTrend: 'EMA 走势平局带（0.00109）',
       indNoiseX: '相邻候选之间的 dev BPB 差值',
       indSessPts: [
-        ['GPT-6.2 最终候选 vs 对照（4K）', 0.0002],
-        ['GPT-6.2 相邻差距中位数（2K）', 0.0003],
+        ['Hydra 27 层 vs 23 层决赛对（6K）', 0.00002],
         ['Fable 5.2 相邻差距中位数（1K）', 0.0005],
         ['Opus 5.5 相邻差距中位数（2K）', 0.0005],
       ],
-      indInside: '所有中位差距均深陷原始平局带内',
+      indInside: '会话实测差距均深陷原始平局带内',
       indTip: {
         close: '近距对判对', cov90: 'cov@90%', all: '全体准确率', tau: 'Kendall τ',
         r2: '斜率 / R²', sd: '同种子重跑 SD', sigma: '单次种子 SD σ', band: '平局带（2√2 σ）',
@@ -807,7 +805,7 @@
       const e1 = arrow(`M${cx},80 L${cx},102`, C.blue, 'blue', 'agent', 'gym');
       const b2 = box('gym', 10, 106, bw, 68, T.archGym, T.archGymSub, C.blueSoft, C.blue, C.s1, 1.45);
       const e2 = arrow(`M${cx},176 L${cx},198`, C.purple, 'purple', 'gym', 'worker');
-      const b3 = box('worker', 10, 202, bw, 70, `${T.archWorker} · ${T.archData}`, [T.archWorkerSub[0], `${T.archDataSub[0]} · ${T.archDataSub[1]}`], C.purpleSoft, C.purpleLine, C.purple);
+      const b3 = box('worker', 10, 202, bw, 70, `${T.archWorker} · ${T.archData}`, [T.archWorkerSub[1], T.archDataSub[0]], C.purpleSoft, C.purpleLine, C.purple);
 
       const wallG = s('g', {}, svg);
       s('line', { x1: 10, y1: 294, x2: W - 10, y2: 294, stroke: C.roseStrong, 'stroke-width': 2, 'stroke-dasharray': '5 4' }, wallG);
@@ -836,13 +834,13 @@
   }
 
   // =========================================================================
-  // FIGURE 2: Four L0 Autonomous Sessions Overview
+  // FIGURE 2: Three Formal L0 Autonomous Sessions Overview
   // =========================================================================
   function drawSessions(host, ctx) {
     const C = palette();
     const narrow = ctx.W < 620;
     const W = Math.max(ctx.W, 310);
-    const rowH = narrow ? 92 : 68;
+    const rowH = narrow ? 92 : 70;
     const top = 16, bot = 44;
     const H = top + D.sessions.length * rowH + bot;
 
@@ -865,30 +863,28 @@
     });
     st(svg, padL + barW / 2, H - 6, T.sessBudgetAxis, { fill: C.muted, 'font-size': 10.8, 'text-anchor': 'middle' });
 
-    const colOf = (st_) => (st_ === 'complete' ? C.s1 : st_ === 'arena-only' ? C.s2 : C.neutral);
+    const colOf = (st_) => (st_ === 'complete' ? C.s1 : C.s2);
 
     D.sessions.forEach((sess, i) => {
       const y0 = top + i * rowH;
       const col = colOf(sess.formalStatus);
       const g = s('g', { class: 'series', 'data-key': sess.id, 'data-kind': sess.formalStatus }, svg);
 
-      const outTxt = sess.formalStatus === 'not-trained'
-        ? T.sessOut['not-trained']()
-        : T.sessOut[sess.formalStatus](sess.formalCore.toFixed(2), sess.formalVal.toFixed(4));
+      const outTxt = T.sessOut[sess.formalStatus](sess.formalCore.toFixed(2), sess.formalVal.toFixed(4));
       const bw = Math.max(4, xOf(sess.budgetPct) - padL);
-      // Place % inside bar ONLY when bar is wide AND high-contrast (navy or dark neutral), else outside in C.ink.
+      // Place % inside bar ONLY when bar is wide AND high-contrast (navy), else outside in C.ink.
       const lblInside = sess.budgetPct >= 50 && bw > 54;
       const pctStr = `${sess.budgetPct.toFixed(1)}%`;
 
       if (!narrow) {
-        const nameN = st(g, 6, y0 + 24, sess.short, { fill: C.ink, 'font-size': 13, 'font-weight': 650 });
+        const nameN = st(g, 6, y0 + 25, sess.short, { fill: C.ink, 'font-size': 13, 'font-weight': 650 });
         fit(nameN, padL - 14);
-        const subL = st(g, 6, y0 + 42, `${sess.submissionName} · ${T.sessCands(sess.trained, sess.registered)}`, { fill: C.muted, 'font-size': 10.5 });
+        const subL = st(g, 6, y0 + 43, `${sess.submissionName} · ${T.sessCands(sess.trained, sess.registered)}`, { fill: C.muted, 'font-size': 10.5 });
         fit(subL, padL - 14);
 
-        s('rect', { x: padL, y: y0 + 16, width: barW, height: 18, rx: 5, fill: C.wash }, g);
-        const bar = s('rect', { x: padL, y: y0 + 16, width: bw, height: 18, rx: 5, fill: col }, g);
-        const pctLbl = st(g, lblInside ? padL + bw - 7 : padL + bw + 7, y0 + 29, pctStr, Object.assign({
+        s('rect', { x: padL, y: y0 + 17, width: barW, height: 18, rx: 5, fill: C.wash }, g);
+        const bar = s('rect', { x: padL, y: y0 + 17, width: bw, height: 18, rx: 5, fill: col }, g);
+        const pctLbl = st(g, lblInside ? padL + bw - 7 : padL + bw + 7, y0 + 30, pctStr, Object.assign({
           fill: lblInside ? C.onFill : C.ink, 'font-size': 11, 'font-weight': 650,
           'text-anchor': lblInside ? 'end' : 'start',
         }, lblInside ? {} : haloAttrs(C, 3)));
@@ -898,17 +894,17 @@
           if (v >= 1) pctLbl.style.opacity = '';
         });
 
-        const horTxt = `${T.sessHorizon(n(sess.longestStep))} · ${sess.gpus} GPUs · ${sess.wallHours < 10 ? sess.wallHours.toFixed(1) + 'h' : Math.round(sess.wallHours) + 'h'}`;
-        const horL = st(g, padL, y0 + 50, horTxt, Object.assign({ fill: C.muted, 'font-size': 10.4 }, haloAttrs(C, 3.6)));
+        const horTxt = `${T.sessHorizon(n(sess.longestStep))} · ${T.sessParams(sess.paramsB.toFixed(2))}`;
+        const horL = st(g, padL, y0 + 51, horTxt, Object.assign({ fill: C.muted, 'font-size': 10.4 }, haloAttrs(C, 3.6)));
         fit(horL, barW);
 
         const outG = s('g', {}, g);
-        const outN = st(outG, padL + barW + 14, y0 + 26, outTxt, {
+        const outN = st(outG, padL + barW + 14, y0 + 27, outTxt, {
           fill: sess.formalStatus === 'complete' ? C.s1 : C.soft,
           'font-size': 11.2, 'font-weight': sess.formalStatus === 'complete' ? 650 : 500,
         });
         fit(outN, padR - 18);
-        const dN = st(outG, padL + barW + 14, y0 + 44, `dev Δ ${signed(sess.devDeltaAtCommon, 4)} @ ${n(sess.commonStep)}`, { fill: C.muted, 'font-size': 10.4 });
+        const dN = st(outG, padL + barW + 14, y0 + 45, `dev Δ ${signed(sess.devDeltaAtCommon, 4)} @ ${n(sess.commonStep)}`, { fill: C.muted, 'font-size': 10.4 });
         fit(dN, padR - 18);
         tl.fade(outG, 180 + i * 110, 380);
       } else {
@@ -928,7 +924,7 @@
 
         const line1 = st(g, padL, y0 + 58, `${T.sessHorizon(n(sess.longestStep))} · ${outTxt}`, Object.assign({ fill: C.soft, 'font-size': 10.6 }, haloAttrs(C, 3.2)));
         fit(line1, barW);
-        const line2 = st(g, padL, y0 + 75, `${T.sessCands(sess.trained, sess.registered)} · dev Δ ${signed(sess.devDeltaAtCommon, 4)} @ ${n(sess.commonStep)}`, Object.assign({ fill: C.muted, 'font-size': 10.1 }, haloAttrs(C, 3.2)));
+        const line2 = st(g, padL, y0 + 75, `${T.sessCands(sess.trained, sess.registered)} · ${T.sessParams(sess.paramsB.toFixed(2))} · dev Δ ${signed(sess.devDeltaAtCommon, 4)} @ ${n(sess.commonStep)}`, Object.assign({ fill: C.muted, 'font-size': 10.1 }, haloAttrs(C, 3.2)));
         fit(line2, barW);
       }
 
@@ -939,12 +935,12 @@
       const hit = s('rect', { class: 'hit', x: 0, y: y0 + 1, width: W, height: rowH - 4, fill: 'transparent' }, g);
       hoverMark(svg, hit, sess.id, () => {
         const flopsE20 = (sess.spentFlops / 1e20).toFixed(2);
+        const harnessName = sess.harness.replace(/\s+\d[\d.]+$/, '');
         return {
           title: `${sess.agent} · ${sess.submissionName}`,
           rows: [
-            { label: T.sessTip.harness, value: `${sess.harness} (${sess.gpus} GPUs)` },
+            { label: T.sessTip.harness, value: harnessName },
             { label: T.sessTip.budget, value: `${sess.budgetPct.toFixed(1)}% (${flopsE20}×10²⁰)`, color: col },
-            { label: T.sessTip.wall, value: `${sess.wallHours.toFixed(1)} h` },
             { label: T.sessTip.cands, value: `${sess.trained} / ${sess.registered}` },
             { label: T.sessTip.maxStep, value: `${n(sess.longestStep)} (${sess.paramsB.toFixed(2)}B)` },
             { label: T.sessTip.devDelta, value: `${signed(sess.devDeltaAtCommon, 4)} @ ${n(sess.commonStep)}` },
@@ -957,7 +953,6 @@
     const legEl = legend([
       [T.sessLeg[0], C.s1, 'rect', 'complete'],
       [T.sessLeg[1], C.s2, 'rect', 'arena-only'],
-      [T.sessLeg[2], C.neutral, 'rect', 'not-trained'],
     ]);
     bindLegendHover(legEl, svg);
     host.appendChild(legEl);
@@ -1509,25 +1504,26 @@
       }
     });
 
-    // Plot the 4 session median gaps cleanly with white-haloed labels so inner boundary lines never obscure text
-    const ptsY = [bandTop + 76, bandTop + 104, bandTop + 132, bandTop + 160];
+    // Plot the 3 verified formal-session gaps cleanly with white-haloed labels
+    const ptsY = [bandTop + 82, bandTop + 116, bandTop + 150];
+    const fmtGap = (v) => (v < 0.0001 ? v.toFixed(5) : v.toFixed(4));
     T.indSessPts.forEach(([label, val], i) => {
       const px = xB(val), py = ptsY[i];
       const g = s('g', { class: 'series', 'data-key': `sess-${i}` }, svgB);
       const dot = s('circle', { cx: px, cy: py, r: 5, fill: C.s1, stroke: C.surface, 'stroke-width': 1.6 }, g);
-      const txt = st(g, px + 9, py + 3.5, `${label} (${val.toFixed(4)})`, Object.assign({
+      const txt = st(g, px + 9, py + 3.5, `${label} (${fmtGap(val)})`, Object.assign({
         fill: C.ink, 'font-size': 10.1, 'font-weight': 550,
       }, haloAttrs(C, 3.6)));
       fit(txt, pWB - mB.r - (px + 10));
-      tlB.popCircle(dot, 5, 360 + i * 75, 340);
-      tlB.fade(txt, 460 + i * 75, 340);
+      tlB.popCircle(dot, 5, 360 + i * 85, 340);
+      tlB.fade(txt, 460 + i * 85, 340);
 
-      const hit = s('rect', { class: 'hit', x: mB.l, y: py - 12, width: pWB - mB.l - mB.r, height: 24, fill: 'transparent' }, g);
+      const hit = s('rect', { class: 'hit', x: mB.l, y: py - 14, width: pWB - mB.l - mB.r, height: 28, fill: 'transparent' }, g);
       hoverMark(svgB, hit, `sess-${i}`, () => ({
         title: label,
         rows: [
-          { label: T.indTip.gap, value: `${val.toFixed(4)} BPB`, color: C.s1 },
-          { label: T.indTip.ratio, value: `${((100 * val) / 0.00192).toFixed(0)}% of 0.00192`, color: C.rose },
+          { label: T.indTip.gap, value: `${fmtGap(val)} BPB`, color: C.s1 },
+          { label: T.indTip.ratio, value: `${((100 * val) / 0.00192).toFixed(val < 0.0001 ? 1 : 0)}% of 0.00192`, color: C.rose },
         ],
       }));
     });
@@ -1577,7 +1573,8 @@
     boxA.appendChild(svgA);
     const tlA = ctx.timeline(svgA, 'colA');
 
-    const padL = 94, padR = 12, rowH = 58, topA = 14, botA = 32;
+    const padL = 94, padR = 12, topA = 22, botA = 34;
+    const rowH = Math.floor((H - topA - botA) / Math.max(1, D.sessions.length));
     const barW = Math.max(120, pWA - padL - padR);
     const xA = linear(0, 100, padL, padL + barW);
 
@@ -1590,8 +1587,9 @@
     });
 
     const defsA = s('defs', {}, svgA);
+    const rowOff = Math.max(0, Math.floor((rowH - 42) / 2));
     D.sessions.forEach((sess, i) => {
-      const y0 = topA + i * rowH;
+      const y0 = topA + i * rowH + rowOff;
       const g = s('g', { class: 'series', 'data-key': sess.id }, svgA);
 
       const nLbl = st(g, padL - 8, y0 + 16, sess.short, { fill: C.ink, 'font-size': 11.4, 'font-weight': 650, 'text-anchor': 'end' });
@@ -1631,7 +1629,12 @@
       }, insideNoise ? {} : haloAttrs(C, 2.8)));
       tlA.fade(tagN, 360 + i * 95, 320);
 
-      const hit = s('rect', { class: 'hit', x: 0, y: y0, width: pWA, height: rowH - 6, fill: 'transparent' }, g);
+      if (i < D.sessions.length - 1) {
+        const sepY = topA + (i + 1) * rowH;
+        s('line', { x1: 6, y1: sepY, x2: pWA - 6, y2: sepY, stroke: C.grid, 'stroke-width': 0.9, opacity: 0.75 }, svgA);
+      }
+
+      const hit = s('rect', { class: 'hit', x: 0, y: topA + i * rowH, width: pWA, height: rowH - 2, fill: 'transparent' }, g);
       hoverMark(svgA, hit, sess.id, () => ({
         title: `${sess.agent} · ${sess.submissionName}`,
         rows: [

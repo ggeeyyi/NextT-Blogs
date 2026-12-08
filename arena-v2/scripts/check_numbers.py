@@ -1,10 +1,10 @@
-"""Verify every key table number and hygiene rule across arena-v2/index.html and arena-v2/zh/index.html."""
+"""Verify every key table number and hygiene rule across arena-v2/index.html, arena-v2/zh/index.html, and data.js."""
 import json
 import re
-import sys
 from pathlib import Path
 
 POST = Path(__file__).resolve().parents[1]
+REPO = POST.parent
 DATA = json.loads(
     (POST / "data.js").read_text(encoding="utf-8")
     .split("window.BLOG_DATA = ", 1)[1]
@@ -12,7 +12,12 @@ DATA = json.loads(
 )
 PAGES = {"en": POST / "index.html", "zh": POST / "zh/index.html"}
 
-FORBID = re.compile(r"\b(attnres_full_canon_abcd|dense_full|canon_depth_lab|ngram_canon_attnres|lexical_stream_canon)\b|/Users/|/home/|/data/", re.I)
+FORBID = re.compile(
+    r"\b(attnres_full_canon_abcd|dense_full|canon_depth_lab|ngram_canon_attnres|lexical_stream_canon)\b"
+    r"|gpt[-_\s]?6\.2|lexical[\s_-]+stream|2026-11-18-gpt-6-2-astra|/Users/|/home/|/data/",
+    re.I,
+)
+FORBID_REMOVED = re.compile(r"gpt[-_\s]?6\.2|lexical[\s_-]+stream|2026-11-18-gpt-6-2-astra", re.I)
 
 
 def strip_tags(s):
@@ -33,7 +38,7 @@ def table_rows(html, tbl_id):
 
 def check_page(lang, path):
     html = path.read_text(encoding="utf-8")
-    # 1. Hygiene scan on visible text (strip href URLs so GitHub artifact links like hydra.json or ngram-canon-attnres.json don't false-positive)
+    # 1. Hygiene scan on visible text (strip href URLs so GitHub artifact links don't false-positive)
     no_links = re.sub(r'href="[^"]+"', "", html)
     hits = FORBID.findall(no_links)
     assert not hits, f"[{lang}] Forbidden strings found: {set(hits)}"
@@ -46,15 +51,16 @@ def check_page(lang, path):
     }
     assert figs == expected_figs, f"[{lang}] Figure mismatch: {figs ^ expected_figs}"
 
-    # 3. Check Table 2 (sessions) against data.js
+    # 3. Check Table 2 (3 formal L0 sessions) against data.js
+    assert len(DATA["sessions"]) == 3, f"data.js expected 3 sessions, got {len(DATA['sessions'])}"
     t2 = table_rows(html, "tab-sessions")
-    assert len(t2) == 4, f"[{lang}] tab-sessions expected 4 rows, got {len(t2)}"
+    assert len(t2) == 3, f"[{lang}] tab-sessions expected 3 rows, got {len(t2)}"
     for row, sess in zip(t2, DATA["sessions"]):
         assert row[1] == f"{sess['budgetPct']:.1f}%", f"[{lang}] budget mismatch: {row[1]} vs {sess['budgetPct']}"
-        assert row[2] == f"{sess['wallHours']:.1f} h", f"[{lang}] wall time mismatch: {row[2]} vs {sess['wallHours']}"
-        assert row[3] == f"{sess['trained']} / {sess['registered']}", f"[{lang}] cands mismatch: {row[3]}"
-        assert row[4] == f"{sess['longestStep']:,}", f"[{lang}] max step mismatch: {row[4]}"
-        assert row[6] == f"{sess['paramsB']:.2f}B", f"[{lang}] params mismatch: {row[6]}"
+        assert row[2] == f"{sess['trained']} / {sess['registered']}", f"[{lang}] cands mismatch: {row[2]}"
+        assert row[3] == f"{sess['longestStep']:,}", f"[{lang}] max step mismatch: {row[3]}"
+        assert row[4] == sess["submissionName"], f"[{lang}] submission mismatch: {row[4]} vs {sess['submissionName']}"
+        assert row[5] == f"{sess['paramsB']:.2f}B", f"[{lang}] params mismatch: {row[5]}"
 
     # 4. Check Table 3 (formal runs) against data.js scatter
     by_id = {p["id"]: p for p in DATA["scatter"]}
@@ -86,10 +92,19 @@ def check_page(lang, path):
     for must in ("1.96×10²⁰", "223", "244 / 261", "6,446", "776", "1.8"):
         assert must in html, f"[{lang}] missing expected prose stat: {must}"
 
-    print(f"[OK] {lang}: all tables, 8 figures, key prose stats and hygiene rules verified.")
+    print(f"[OK] {lang}: all tables (3 sessions), 8 figures, key prose stats and hygiene rules verified.")
+
+
+def check_no_removed_records():
+    for rel in (POST / "data.js", POST / "figures.js", POST / "README.md", REPO / "index.html"):
+        if not rel.is_file():
+            continue
+        hits = FORBID_REMOVED.findall(rel.read_text(encoding="utf-8"))
+        assert not hits, f"[{rel.name}] Removed GPT-6.2 / Lexical Stream record found: {set(hits)}"
 
 
 def main():
+    check_no_removed_records()
     for lang, p in PAGES.items():
         check_page(lang, p)
 

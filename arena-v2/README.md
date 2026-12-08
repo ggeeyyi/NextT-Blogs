@@ -1,6 +1,6 @@
 # Inside Arena v2
 
-A standalone, dependency-free post covering NextTransformer's Arena v2 design, the first four fully autonomous (L0)
+A standalone, dependency-free post covering NextTransformer's Arena v2 design, the first three fully autonomous (L0)
 research sessions and formal runs, and the five structural flaws uncovered by our follow-up audits—including Gym-side
 static prior-art checking, pre-registered 4K indicator mining, and freedom/ledger probes.
 
