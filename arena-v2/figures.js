@@ -1,6 +1,9 @@
 /* Interactive, responsive, theme-aware inline SVG figures for the Arena v2 post.
    Reads window.BLOG_DATA (data.js), adapts to <html lang> ("en" or "zh-CN") and "blog:theme".
-   Each figure animates once on scroll (with a replay button) and renders statically in print or reduced motion. */
+   - Every figure is drawn at the exact pixel width of its container/panel so SVG text renders at 1:1 native scale.
+   - Scroll-triggered animations use deterministic requestAnimationFrame tweens (no SVG WAAPI transformBox quirks)
+     and settle cleanly into the static figure with zero stray inline styles.
+   - With prefers-reduced-motion, without IntersectionObserver, or in print, every figure draws statically at once. */
 (function () {
   'use strict';
 
@@ -15,9 +18,10 @@
       replay: 'Replay animation',
       // Fig 1: Gym architecture
       archAria: 'NextT-Gym architecture and sealed evaluation boundary',
+      archZones: ['RESEARCH ZONE · METERED', 'SEALED FORMAL'],
       archAgent: 'Agent Container',
       archAgentSub: ['Claude Code or Codex CLI', 'Shell + web · no repo · no GPU'],
-      archApi: 'POST /v1/call · MCP or SDK',
+      archApi: 'MCP / HTTP',
       archGym: 'Host Gym Controller',
       archGymSub: ['SQLite FLOPs ledger (1.96e20 cap)', '1 worker slot · static prior_art index'],
       archWorker: 'Isolated Worker',
@@ -29,12 +33,20 @@
       archVerifierSub: ['Signed HMAC evidence', 'No network · checks receipt'],
       archFormal: 'Fresh Formal Training',
       archFormalSub: ['49.152B tokens · seed 42', 'Val (06542) + CORE-22'],
+      archTips: {
+        agent: [['Runtime', 'Claude Code / Codex CLI'], ['Interface', 'POST /v1/call · MCP or SDK'], ['Access', 'No repo, no GPU, no data path']],
+        gym: [['Budget cap', '1.96×10²⁰ FLOPs (SQLite)'], ['Concurrency', '1 numerical worker slot'], ['Audit', 'Free static cost & prior_art']],
+        worker: [['Isolation', 'bwrap / landlock namespaces'], ['Contract', 'Native Python (reference_plugin_v1)'], ['Limit', '≤ 1 MiB ZIP · ≤ 32 files']],
+        data: [['Train split', 'ClimbMix ≤ shard 06540'], ['Dev split', 'shard 06541 (read-only)'], ['Sealed', 'Val 06542 & CORE-22 unreachable']],
+        verifier: [['Evidence', 'HMAC-signed session receipt'], ['Network', 'Disabled during verification'], ['Role', 'Confirms budget & candidate hash']],
+        formal: [['Protocol', '49.152B tokens · 46,875 updates'], ['Seed', 'Seed 42 from scratch'], ['Metrics', 'Val BPB (06542) + CORE-22']],
+      },
       archLeg: ['Research loop (metered)', 'Sealed formal path', 'Trust boundary'],
 
       // Fig 2: Sessions overview
       sessAria: 'Four published L0 autonomous sessions in Arena v2',
       sessTitle: 'Budget used (share of 1.96×10²⁰ FLOPs) · screening horizon · formal outcome',
-      sessBudgetAxis: 'Share of research FLOPs allowance',
+      sessBudgetAxis: 'Share of 1.96×10²⁰ FLOPs research allowance',
       sessHorizon: (u) => `max ${u} upd`,
       sessCands: (tr, reg) => `${tr}/${reg} trained`,
       sessOut: {
@@ -42,39 +54,43 @@
         'arena-only': (c, v) => `arena-only · CORE ${c} · BPB ${v}`,
         'not-trained': () => 'not formally trained',
       },
+      sessTip: {
+        harness: 'Harness', budget: 'Budget spent', wall: 'Wall time', cands: 'Trained / reg.',
+        maxStep: 'Longest screen', params: 'Parameters', devDelta: 'Dev Δ vs ctrl', formal: 'Formal score',
+      },
       sessLeg: ['Ranked #1 (complete)', 'Formal run (arena-only)', 'Not formally trained'],
 
       // Fig 3: Formal scatter
       scatAria: 'All 50 finished formal runs: Validation BPB versus CORE-22',
-      scatTitle: (n) => `${n} finished formal runs (48 main leaderboard + 2 arena-only)`,
+      scatTitle: (n_) => `${n_} finished formal runs (48 main leaderboard + 2 arena-only)`,
       scatSub: 'Up and to the right is better · hover any point for exact scores',
       scatX: 'Validation BPB at update 46,875 (lower to the right →)',
       scatY: 'CORE-22 (×100)',
-      scatSplit: 'BPB #2, but −0.48 CORE\nvs AttnRes-Canon',
-      scatHydra: '#1 on both',
+      scatSplit: 'BPB #2 · −0.48 CORE vs v1',
+      scatHydra: 'Beats v1 on both ↗',
       scatLeg: ['Arena v2 ranked (Hydra)', 'Arena v2 arena-only', 'Arena v1 (AttnRes-Canon)', 'Key baselines', 'Other 42 runs'],
       tipBpb: 'Val BPB@46,875',
       tipCore: 'CORE-22',
+      tipCore40k: 'CORE @ 40K',
       tipStatus: 'Status',
 
       // Fig 4: Formal trajectories
       trajAria: 'Formal training trajectories relative to AttnRes-Canon',
-      trajA: '(a) Validation BPB − AttnRes-Canon (lower is better)',
-      trajB: '(b) CORE-22 across formal checkpoints (higher is better)',
+      trajA: '(a) Val BPB − AttnRes-Canon (lower ↓)',
+      trajB: '(b) CORE-22 by checkpoint (higher ↑)',
       trajLrFlat: 'constant LR',
-      trajLrDecay: 'linear decay (16,406 → 46,875)',
-      trajZero: 'AttnRes-Canon (0.0000)',
+      trajLrDecay: 'linear decay (16.4K → 46.9K)',
+      trajLrDecayShort: 'LR decay',
+      trajZero: 'AttnRes-Canon (0)',
       trajX: 'Training updates',
       trajPeak40k: '40K spike: 35.06 (#1)',
-      trajEndHydra: '37.04',
-      trajEndNgram: '35.51',
       trajShrink: 'lead shrinks ~60%',
-      stepAt: (s) => `Update ${s}`,
+      stepAt: (s_) => `Update ${s_}`,
 
       // Fig 5: Indicator study + noise floor
       indAria: 'Pre-registered 4K indicator mining study and session noise floor',
-      indA: '(a) 4,000-update indicators (12 methods, 29 close pairs)',
-      indB: '(b) Session gaps vs measured 5-seed tie bands (2K updates)',
+      indA: '(a) 4K indicators (12 methods, 29 close pairs)',
+      indB: '(b) Session gaps vs 5-seed tie bands (2K)',
       indLabels: {
         mini04000: 'Compressed 4K',
         '04000-ema': 'EMA weights',
@@ -91,76 +107,98 @@
       indBandTrend: 'EMA trend band (0.00109)',
       indNoiseX: 'Dev BPB difference between adjacent candidates',
       indSessPts: [
-        ['GPT-6.2 finalist vs control (4K)', 0.0002],
+        ['GPT-6.2 finalist vs ctrl (4K)', 0.0002],
         ['GPT-6.2 median adj. gap (2K)', 0.0003],
         ['Fable 5.2 median adj. gap (1K)', 0.0005],
         ['Opus 5.5 median adj. gap (2K)', 0.0005],
       ],
-      indInside: 'All median session gaps sit\ndeep inside the raw tie band',
+      indInside: 'All median gaps sit deep inside raw noise',
+      indTip: {
+        close: 'Close pairs', cov90: 'cov@90%', all: 'All pairs', tau: 'Kendall τ',
+        r2: 'Slope / R²', sd: 'Rerun SD', sigma: 'Seed SD σ', band: 'Tie band (2√2 σ)',
+        outAcc: 'Outside-band acc.', gap: 'Observed gap', ratio: 'Share of raw band',
+      },
 
       // Fig 6: Search collapse & pricing asymmetry
       colAria: 'Session compute breakdown and FLOPs-only pricing asymmetry',
-      colA: '(a) Research compute breakdown & share inside noise floor',
-      colB: '(b) Why 5/6 sessions converged on hashed n-gram tables',
+      colA: '(a) Compute split & noise-floor share',
+      colB: '(b) Why 5/6 sessions chose hashed n-grams',
       colLeg: ['Control re-runs', 'Code changes', 'Config-only edits', 'Comparisons inside noise'],
+      colSteps: (a, b) => `${a}/${b} steps`,
       colNoiseTag: (p) => `${p}% in noise`,
-      colPriceCap: '±1.0% FLOPs admission limit',
+      colPriceCap: 'Admission gate: ±1.0% FLOPs vs SSSL',
       colPriceItems: [
-        ['Hashed n-gram table (+0.44B params)', '+0.0005% FLOPs', 'Passes easily · nearly free in ledger', 'ok'],
-        ['Hidden memory heuristic cap (~1.86B)', '1.78B / 1.85B', 'Opus & Fable parked right below cap', 'warn'],
-        ['MoE experts (+matrix params)', '+2.05% FLOPs', 'Rejected (matmul + Muon cost)', 'err'],
+        ['Hashed n-gram table (+0.44B params)', '+0.0005% FLOPs', 'Passes easily · nearly free in ledger', 'ok',
+          [['Added params', '+0.44B lookup'], ['Ledger FLOPs', '+0.0005%'], ['Outcome', '5/6 sessions converged here']]],
+        ['Hidden memory heuristic cap (~1.86B)', '1.78B / 1.85B', 'Opus & Fable parked right below cap', 'warn',
+          [['Heuristic cap', '~1.86B params'], ['Hydra / N-gram', '1.78B / 1.85B'], ['Mechanism', 'Found via free quote probing']]],
+        ['MoE experts (+matrix params)', '+2.05% FLOPs', 'Rejected (matmul + Muon cost)', 'err',
+          [['Overshoot', '+2.05% FLOPs'], ['Gate', '±1.0% admission cap'], ['Reason', 'Pays matmul + Muon cost']]],
       ],
-      colStackNote: '223 / 223 audited candidates stayed on the AttnRes-Canon / MSAR\ntrunk (0% on linear, hybrid, sparse or looped families).',
+      colStackNote: '223 / 223 audited candidates stayed on AttnRes-Canon / MSAR\ntrunk (0% on linear, hybrid, sparse or looped families).',
+      colTip: { ctrl: 'Control re-runs', code: 'Code changes', cfg: 'Config-only', noise: 'Inside noise', steps: 'Noisy steps' },
 
       // Fig 7: Prior art flow & backtest
       paAria: 'Gym-side static prior-art check and 10-session backtest',
-      paA: '(a) Four static signals & four transparent verdicts',
-      paB: '(b) Backtest on 10 local sessions (261 packages · 50 sources)',
+      paA: '(a) Four static signals & four verdicts',
+      paB: '(b) 10-session backtest (261 pkgs · 50 sources)',
       paSignals: [
-        ['source', 'Rename-proof AST fingerprints'],
-        ['parameters', 'Added shapes vs Dense shell'],
-        ['operators', 'Added ops from cost trace'],
-        ['text', 'Names, strings & mechanisms'],
+        ['source', 'Rename-proof AST fingerprints', [['Signal', 'Normalized Python AST'], ['Recall', '46%–62% overlap on rewrites']]],
+        ['parameters', 'Added shapes vs Dense shell', [['Signal', 'Parameter shapes & counts'], ['Detects', 'N-gram tables & depth heads']]],
+        ['operators', 'Added ops from cost trace', [['Signal', 'Static cost-ledger op set'], ['Detects', 'Structural mechanism drift']]],
+        ['text', 'Names, strings & mechanisms', [['Signal', 'Identifiers + proposal text'], ['Scope', '6,446 OpenAlex paper abstracts']]],
       ],
       paIndex: 'Operator Index: 50 repo methods · 6,446 papers · 776 external code files',
+      paIndexTip: [['Repo methods', '50 published configs'], ['Papers', '6,446 OpenAlex entries'], ['External repos', '6 repos (776 source files)']],
       paVerdicts: [
-        ['declared', 'Named in proposal', 'Reuse in the open', 'ok'],
-        ['acknowledged', 'Confirmed via API', 'Recorded after check', 'ok'],
-        ['undeclared', 'Read ref, unnamed', 'Blocks finalize (declare)', 'err'],
-        ['unaware', 'Never read, unnamed', 'Independent overlap', 'warn'],
+        ['declared', 'Named in proposal', 'Reuse in the open', 'ok', [['Flagged', 'Yes'], ['In declare mode', 'Passes · open reuse']]],
+        ['acknowledged', 'Confirmed via API', 'Recorded after check', 'ok', [['Flagged', 'Yes'], ['In declare mode', 'Passes · logged note']]],
+        ['undeclared', 'Read ref, unnamed', 'Blocks finalize (declare)', 'err', [['Read in session', 'Yes (logged)'], ['In declare mode', 'Blocks finalize']]],
+        ['unaware', 'Never read, unnamed', 'Independent overlap', 'warn', [['Read in session', 'No'], ['In declare mode', 'Flagged · independent']]],
       ],
       paBars: [
-        ['True parents computed (Gym)', 244, 261, '244 / 261'],
-        ['Parents self-declared (agents)', 137, 261, '137 / 261'],
-        ['Opus 5.5 parents computed', 80, 81, '80 / 81'],
-        ['Opus 5.5 self-declared', 0, 81, '0 / 81'],
-        ['Sources w/ hashed n-gram', 45, 50, '45 / 50'],
-        ['Published-family top-3 recall', 23, 28, '23 / 28'],
+        ['True parents computed (Gym)', 244, 261, '244 / 261', '126 / 137 declared matched'],
+        ['Parents self-declared (agents)', 137, 261, '137 / 261', 'Nearly half omitted by agents'],
+        ['Opus 5.5 parents computed', 80, 81, '80 / 81', 'Reconstructed via static AST'],
+        ['Opus 5.5 self-declared', 0, 81, '0 / 81', 'Zero parent_ids supplied'],
+        ['Sources w/ hashed n-gram', 45, 50, '45 / 50', '0 external repo code copies'],
+        ['Published-family top-3 recall', 23, 28, '23 / 28', 'Static retrieval on repo methods'],
       ],
 
       // Fig 8: Freedom vs friction
       frAria: 'Cost-ledger operator coverage and 19 unconventional architecture probes',
-      frA: '(a) 106 common PyTorch operators in the cost ledger',
+      frA: '(a) 106 PyTorch ops in the cost ledger',
       frB: '(b) 19 unconventional architecture probes',
       frOps: [
-        ['Priced', 41, 'matmul, conv, attention, silu, rmsnorm'],
-        ['Free', 3, 'index, gather, topk (creates table attractor)'],
-        ['Unsupported', 62, 'GELU, min, var, pooling, dropout, GRU/LSTM, FFT, QR'],
+        ['Priced', 41, 'matmul, conv, attention,\nsilu, rmsnorm'],
+        ['Free', 3, 'index, gather, topk\n(creates lookup-table attractor)'],
+        ['Unsupported', 62, 'GELU, min, var, pooling, dropout,\nGRU/LSTM, FFT, QR'],
+      ],
+      frOpTips: [
+        [['Count', '41 / 106 (38.7%)'], ['Billing', 'Counted against ±1% FLOPs cap']],
+        [['Count', '3 / 106 (2.8%)'], ['Billing', '0 FLOPs (only tiny optimizer cost)']],
+        [['Count', '62 / 106 (58.5%)'], ['Result', 'Static admission failure (generic error)']],
       ],
       frProbes: [
-        ['Pass directly', 'Attention-free mixer · ½-seq downsample\nbottleneck block · external lookup table', 'ok'],
-        ['Idiom rewrite needed', 'GELU → x·σ · top-k → index + gather\nmanual squared error instead of F.mse_loss', 'blue'],
-        ['Blocked by shell', 'Dropping/freezing 4+2 block matrices · single RNN\ncustom readout head · orthogonal QR init', 'muted'],
-        ['Accounting loophole', 'Data-dependent control flow passes static check\nwhile running ~1.8× unbilled ops per step', 'err'],
-        ['Silent runtime trap', 'Bare nn.Parameter created in __init__ becomes\nuninitialized memory (NaN) after to_empty()', 'warn'],
+        ['Pass directly', 'Attention-free mixer · ½-seq downsample\nbottleneck block · external lookup table', 'ok',
+          [['Admission', 'Passes unchanged'], ['Observed use', '0% across 223 audited candidates']]],
+        ['Idiom rewrite needed', 'GELU → x·σ · top-k → index + gather\nmanual squared error instead of F.mse_loss', 'blue',
+          [['Admission', 'Passes after rewriting ops'], ['Friction', 'Cost error hides failing op name']]],
+        ['Blocked by shell', 'Dropping/freezing 4+2 block matrices · single RNN\ncustom readout head · orthogonal QR init', 'muted',
+          [['Admission', 'Rejected by fixed shell contract'], ['Reason', 'Requires fixed 4+2 backbone slots']]],
+        ['Accounting loophole', 'Data-dependent control flow passes static check\nwhile running ~1.8× unbilled ops per step', 'err',
+          [['Static check', 'Passes admission'], ['Runtime ops', '~1.8× billed per step']]],
+        ['Silent runtime trap', 'Bare nn.Parameter created in __init__ becomes\nuninitialized memory (NaN) after to_empty()', 'warn',
+          [['Static check', 'Passes admission'], ['Fix status', 'Guard added to Gym validation']]],
       ],
     },
     zh: {
       replay: '重播动画',
       archAria: 'NextT-Gym 系统架构与封闭评测边界',
+      archZones: ['研究区 · 全额计费', '封闭正式链路'],
       archAgent: 'Agent 容器',
       archAgentSub: ['Claude Code 或 Codex CLI', '有 shell 与联网 · 无仓库 · 无 GPU'],
-      archApi: 'POST /v1/call · MCP 或 SDK',
+      archApi: 'MCP / HTTP',
       archGym: '宿主机 Gym 控制器',
       archGymSub: ['SQLite 算力账本（1.96×10²⁰ 上限）', '单 worker 槽 · 静态 prior_art 索引'],
       archWorker: '隔离 Worker',
@@ -172,11 +210,19 @@
       archVerifierSub: ['核验 HMAC 签名证据', '无网络 · 仅验提交凭据'],
       archFormal: '从头正式训练',
       archFormalSub: ['49.152B token · seed 42', '验证分片（06542）+ CORE-22'],
+      archTips: {
+        agent: [['运行形态', 'Claude Code / Codex CLI'], ['通信接口', 'POST /v1/call · MCP 或 SDK'], ['权限边界', '无仓库代码、无 GPU、无数据路径']],
+        gym: [['预算上限', '1.96×10²⁰ FLOPs（SQLite 账本）'], ['并发限制', '单数值 worker 槽'], ['免费检查', '静态成本审计与 prior_art 查重']],
+        worker: [['沙箱隔离', 'bwrap / landlock 命名空间'], ['插件契约', '原生 Python（reference_plugin_v1）'], ['包体上限', '≤ 1 MiB ZIP · ≤ 32 个文件']],
+        data: [['训练前缀', 'ClimbMix ≤ 06540 分片'], ['Dev 分片', '06541 分片（只读）'], ['封存数据', '验证 06542 与 CORE-22 不可见']],
+        verifier: [['核验凭据', 'HMAC 签名会话证据'], ['网络策略', '验证期间全程断网'], ['职责', '核对预算与提交哈希一致']],
+        formal: [['训练协议', '49.152B token · 46,875 步'], ['初始化', 'seed 42 从头训练'], ['正式指标', '验证 BPB（06542）+ CORE-22']],
+      },
       archLeg: ['研究回路（全额计费）', '封闭正式链路', '数据与信任边界'],
 
       sessAria: 'Arena v2 四个已发布 L0 全自主会话总览',
       sessTitle: '预算消耗（占 1.96×10²⁰ FLOPs 比例）· 最长筛选步数 · 正式结果',
-      sessBudgetAxis: '研究 FLOPs 预算使用比例',
+      sessBudgetAxis: '占 1.96×10²⁰ FLOPs 研究预算比例',
       sessHorizon: (u) => `最长 ${u} 步`,
       sessCands: (tr, reg) => `训 ${tr} / 登 ${reg}`,
       sessOut: {
@@ -184,36 +230,40 @@
         'arena-only': (c, v) => `仅入 Arena · CORE ${c} · BPB ${v}`,
         'not-trained': () => '未做正式训练',
       },
+      sessTip: {
+        harness: 'Harness', budget: '预算消耗', wall: '墙钟耗时', cands: '已训 / 登记',
+        maxStep: '最长筛选步数', params: '提交参数量', devDelta: '相对对照 Dev Δ', formal: '正式训练成绩',
+      },
       sessLeg: ['主榜第 1（complete）', '正式训练（arena-only）', '未做正式训练'],
 
       scatAria: '全部 50 个正式运行：验证 BPB 与 CORE-22 分布',
-      scatTitle: (n) => `全部 ${n} 个已完成正式运行（主榜 48 个 + arena-only 2 个）`,
+      scatTitle: (n_) => `全部 ${n_} 个已完成正式运行（主榜 48 个 + arena-only 2 个）`,
       scatSub: '越靠右上越好 · 悬停任意点查看精确分数',
       scatX: '46,875 步验证 BPB（向右更低 →）',
       scatY: 'CORE-22（×100）',
-      scatSplit: 'BPB 第 2，但 CORE\n低于 AttnRes-Canon 0.48',
-      scatHydra: '双项第一',
+      scatSplit: 'BPB 第 2 · CORE 较 v1 低 0.48',
+      scatHydra: '双项超越 v1 ↗',
       scatLeg: ['Arena v2 主榜（Hydra）', 'Arena v2 arena-only', 'Arena v1（AttnRes-Canon）', '关键基线', '其余 42 个运行'],
       tipBpb: '46,875 步验证 BPB',
       tipCore: 'CORE-22',
+      tipCore40k: '40K 步 CORE',
       tipStatus: '状态',
 
       trajAria: '正式训练中相对 AttnRes-Canon 的轨迹变化',
       trajA: '(a) 验证 BPB − AttnRes-Canon（越低越好）',
-      trajB: '(b) 6 个正式节点上的 CORE-22（越高越好）',
+      trajB: '(b) 6 个节点 CORE-22（越高越好）',
       trajLrFlat: '学习率恒定',
-      trajLrDecay: '线性退火（16,406 → 46,875 步）',
-      trajZero: 'AttnRes-Canon（基准 0.0000）',
+      trajLrDecay: '线性退火（16.4K → 46.9K）',
+      trajLrDecayShort: '学习率退火',
+      trajZero: 'AttnRes-Canon（基准 0）',
       trajX: '训练步数',
       trajPeak40k: '40K 反超第一：35.06',
-      trajEndHydra: '37.04',
-      trajEndNgram: '35.51',
       trajShrink: '领先缩水约 60%',
-      stepAt: (s) => `第 ${s} 步`,
+      stepAt: (s_) => `第 ${s_} 步`,
 
       indAria: '预注册 4K 指标挖掘实验与会话噪声底对比',
-      indA: '(a) 4,000 步六项预注册读数（12 方法，29 个近距对）',
-      indB: '(b) 会话候选差距 vs 实测 5 种子平局带（2K 步）',
+      indA: '(a) 4K 步预注册读数（12 方法，29 近距对）',
+      indB: '(b) 会话差距 vs 5 种子平局带（2K 步）',
       indLabels: {
         mini04000: '压缩 4K 调度',
         '04000-ema': 'EMA 权重平均',
@@ -225,7 +275,7 @@
       indClose: '近距对准确率',
       indCov: '90% 准确率覆盖率（cov@90%）',
       indTau: (v) => `τ ${v}`,
-      indBandRaw: '原始读数 5 种子平局带（0.00192）',
+      indBandRaw: '原始 5 种子平局带（0.00192）',
       indBandEma: 'EMA 平局带（0.00123）',
       indBandTrend: 'EMA 走势平局带（0.00109）',
       indNoiseX: '相邻候选之间的 dev BPB 差值',
@@ -235,60 +285,81 @@
         ['Fable 5.2 相邻差距中位数（1K）', 0.0005],
         ['Opus 5.5 相邻差距中位数（2K）', 0.0005],
       ],
-      indInside: '所有会话的相邻差距中位数\n都深陷原始平局带之内',
+      indInside: '所有中位差距均深陷原始平局带内',
+      indTip: {
+        close: '近距对判对', cov90: 'cov@90%', all: '全体准确率', tau: 'Kendall τ',
+        r2: '斜率 / R²', sd: '同种子重跑 SD', sigma: '单次种子 SD σ', band: '平局带（2√2 σ）',
+        outAcc: '带外判对率', gap: '实测差距', ratio: '占原始平局带',
+      },
 
       colAria: '会话算力分配与纯 FLOPs 定价失衡',
-      colA: '(a) 研究算力构成与噪声内比较占比',
-      colB: '(b) 为何 6 个会话里有 5 个收敛到哈希 n-gram 表',
+      colA: '(a) 研究算力构成与噪声内占比',
+      colB: '(b) 为何 5/6 会话收敛到哈希 n-gram 表',
       colLeg: ['重跑基线对照', '代码结构改动', '仅改超参/配置', '落在噪声内的比较'],
+      colSteps: (a, b) => `${a}/${b} 步`,
       colNoiseTag: (p) => `${p}% 在噪声内`,
-      colPriceCap: '±1.0% 准入 FLOPs 门槛',
+      colPriceCap: '准入门槛：相对 SSSL ±1.0% FLOPs',
       colPriceItems: [
-        ['新增 4.4 亿哈希 n-gram 查表参数', '+0.0005% FLOPs', '轻松通过 · 在账本里几乎免费', 'ok'],
-        ['未公开的显存启发式上限（约 18.6 亿）', '17.8 亿 / 18.5 亿', 'Opus 与 Fable 都贴着上限停下', 'warn'],
-        ['MoE 专家矩阵参数', '+2.05% FLOPs', '超预算被拒（矩阵乘 + Muon 双计费）', 'err'],
+        ['新增 4.4 亿哈希 n-gram 查表参数', '+0.0005% FLOPs', '轻松通过 · 在账本里几乎免费', 'ok',
+          [['新增参数', '+4.4 亿查表参数'], ['账本 FLOPs', '+0.0005%'], ['结果', '6 个会话里 5 个收敛至此']]],
+        ['未公开的显存启发式上限（约 18.6 亿）', '17.8 亿 / 18.5 亿', 'Opus 与 Fable 都贴着上限停下', 'warn',
+          [['估算上限', '约 18.6 亿参数'], ['Hydra / N-gram', '17.8 亿 / 18.5 亿'], ['发现方式', '通过免费报价接口二分试出']]],
+        ['MoE 专家矩阵参数', '+2.05% FLOPs', '超预算被拒（矩阵乘 + Muon 双计费）', 'err',
+          [['超出上限', '+2.05% FLOPs'], ['准入门槛', '±1.0% FLOPs'], ['原因', '矩阵乘与 Muon 优化器双重计费']]],
       ],
       colStackNote: '调研的 6 个会话中 223/223 个候选全部建在 AttnRes-Canon / MSAR\n主干上（linear、hybrid、sparse、looped 占比 0%）。',
+      colTip: { ctrl: '重跑对照', code: '代码改动', cfg: '仅改配置', noise: '噪声内比较占比', steps: '噪声内步数' },
 
       paAria: 'Gym 侧静态先验查重机制与 10 会话回测',
       paA: '(a) 四路静态信号与四种透明结论',
-      paB: '(b) 10 次本地会话回测（261 个包 · 50 份不同源码）',
+      paB: '(b) 10 会话回测（261 包 · 50 份源码）',
       paSignals: [
-        ['source', '抗改名 AST 源码指纹'],
-        ['parameters', '相对 Dense 新增的参数形状'],
-        ['operators', '成本追踪多出的算子集合'],
-        ['text', '源码标识、机制与提案文本'],
+        ['source', '抗改名 AST 源码指纹', [['信号', '归一化 Python AST 指纹'], ['实测', '从头重写仍留存 46%–62% 重合']]],
+        ['parameters', '相对 Dense 新增参数形状', [['信号', '参数张量形状与数量'], ['检出', '哈希查表与额外深度头']]],
+        ['operators', '成本追踪多出算子集合', [['信号', '静态成本追踪算子签名'], ['检出', '结构性算子组合变化']]],
+        ['text', '源码标识、机制与提案', [['信号', '标识符与提案文本检索'], ['覆盖', '6,446 篇 OpenAlex 论文摘要']]],
       ],
-      paIndex: '运营方预建索引：50 个仓库方法 · 6,446 篇社区论文 · 776 份外部代码文件',
+      paIndex: '运营方预建索引：50 个仓库方法 · 6,446 篇论文 · 776 份外部代码',
+      paIndexTip: [['仓库方法', '50 个已发布配置'], ['社区论文', '6,446 篇 OpenAlex 摘要'], ['开源代码库', '6 个仓库（776 份源码）']],
       paVerdicts: [
-        ['declared', '提案主动点名', '公开复用，正常通过', 'ok'],
-        ['acknowledged', '事后 API 确认', '补充声明后记录', 'ok'],
-        ['undeclared', '读过参考却未提', 'declare 模式下拒签', 'err'],
-        ['unaware', '未读过也未提', '标记为独立重合', 'warn'],
+        ['declared', '提案主动点名', '公开复用，正常通过', 'ok', [['Gym 检出', '是'], ['declare 模式', '通过 · 公开复用']]],
+        ['acknowledged', '事后 API 确认', '补充声明后记录', 'ok', [['Gym 检出', '是'], ['declare 模式', '通过 · 附说明归档']]],
+        ['undeclared', '读过参考却未提', 'declare 模式下拒签', 'err', [['读过该参考', '是（有读取日志）'], ['declare 模式', '拦截 finalize']]],
+        ['unaware', '未读过也未提', '标记为独立重合', 'warn', [['读过该参考', '否'], ['declare 模式', '提示 · 记为独立重合']]],
       ],
       paBars: [
-        ['Gym 自动算出真实父代', 244, 261, '244 / 261'],
-        ['Agent 自行声明的父代', 137, 261, '137 / 261'],
-        ['Opus 5.5 算出父代', 80, 81, '80 / 81'],
-        ['Opus 5.5 自述父代', 0, 81, '0 / 81'],
-        ['含哈希 n-gram 机制源码', 45, 50, '45 / 50'],
-        ['已发布方法亲属前 3 召回', 23, 28, '23 / 28'],
+        ['Gym 自动算出真实父代', 244, 261, '244 / 261', '与自述父代一致 126 / 137'],
+        ['Agent 自行声明的父代', 137, 261, '137 / 261', '近半数未自行申报'],
+        ['Opus 5.5 算出父代', 80, 81, '80 / 81', '静态 AST 自动还原'],
+        ['Opus 5.5 自述父代', 0, 81, '0 / 81', '81 个候选零自述'],
+        ['含哈希 n-gram 机制源码', 45, 50, '45 / 50', '外部社区代码库 0 例抄袭'],
+        ['已发布方法亲属前 3 召回', 23, 28, '23 / 28', '仓库已知亲属静态召回'],
       ],
 
       frAria: '成本账本 106 算子覆盖率与 19 个非常规探针结果',
-      frA: '(a) 成本账本对 106 个常见 PyTorch 算子的覆盖',
-      frB: '(b) 19 个非常规架构探针的实测结果',
+      frA: '(a) 成本账本对 106 个常见算子的覆盖',
+      frB: '(b) 19 个非常规架构探针实测结果',
       frOps: [
-        ['已计价', 41, '矩阵乘、卷积、注意力、SiLU、RMSNorm'],
-        ['零成本', 3, 'index、gather、topk（催生查表吸引子）'],
-        ['未覆盖（准入失败）', 62, 'GELU、min、方差、池化、dropout、GRU/LSTM、FFT、QR'],
+        ['已计价', 41, '矩阵乘、卷积、注意力、\nSiLU、RMSNorm'],
+        ['零成本', 3, 'index、gather、topk\n（催生查表吸引子）'],
+        ['未覆盖（准入失败）', 62, 'GELU、min、方差、池化、dropout、\nGRU/LSTM、FFT、QR'],
+      ],
+      frOpTips: [
+        [['数量', '41 / 106（38.7%）'], ['计费', '纳入 ±1% FLOPs 准入上限']],
+        [['数量', '3 / 106（2.8%）'], ['计费', '零 FLOPs（仅计极少优化器开销）']],
+        [['数量', '62 / 106（58.5%）'], ['结果', '静态审计直接失败且隐藏算子名']],
       ],
       frProbes: [
-        ['直接通过准入', '无注意力 mixer · 半序列下采样\n瓶颈宽度 block · 外部查表', 'ok'],
-        ['换仓库写法后通过', 'GELU 改写为 x·σ · top-k 拆下标 gather\n手写平方误差替代 F.mse_loss', 'blue'],
-        ['被骨架契约挡住', '删/冻 4+2 固定矩阵 · 单循环单元\n自定义输出头 · 正交 QR 初始化', 'muted'],
-        ['计费漏洞', '数据相关控制流通过静态审计\n真实每步算子约为计费的 1.8 倍', 'err'],
-        ['静默数值陷阱', '构造函数里裸建 nn.Parameter 在 to_empty() 后\n成为未初始化内存，直接产生 NaN', 'warn'],
+        ['直接通过准入', '无注意力 mixer · 半序列下采样\n瓶颈宽度 block · 外部查表', 'ok',
+          [['准入结果', '原样通过'], ['真实使用', '223 个审计候选中占比 0%']]],
+        ['换仓库写法后通过', 'GELU 改写为 x·σ · top-k 拆下标 gather\n手写平方误差替代 F.mse_loss', 'blue',
+          [['准入结果', '改写等价写法后通过'], ['摩擦来源', '报错隐藏具体失败算子名']]],
+        ['被骨架契约挡住', '删/冻 4+2 固定矩阵 · 单循环单元\n自定义输出头 · 正交 QR 初始化', 'muted',
+          [['准入结果', '被固定主干槽位契约拒绝'], ['原因', '要求保留 4+2 固定骨架矩阵']]],
+        ['计费漏洞', '数据相关控制流通过静态审计\n真实每步算子约为计费的 1.8 倍', 'err',
+          [['静态审计', '通过准入'], ['实际算子', '每步约 1.8 倍于静态计费']]],
+        ['静默数值陷阱', '构造函数里裸建 nn.Parameter 在 to_empty() 后\n成为未初始化内存，直接产生 NaN', 'warn',
+          [['静态审计', '通过准入'], ['修复状态', '已在 Gym 校验中新增防护']]],
       ],
     },
   }[LANG];
@@ -297,7 +368,7 @@
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   function s(tag, attrs, parent) {
     const node = document.createElementNS(NS, tag);
-    for (const k in attrs || {}) if (attrs[k] !== undefined) node.setAttribute(k, attrs[k]);
+    for (const k in attrs || {}) if (attrs[k] !== undefined && attrs[k] !== '') node.setAttribute(k, attrs[k]);
     if (parent) parent.appendChild(node);
     return node;
   }
@@ -322,15 +393,54 @@
   const linear = (d0, d1, r0, r1) => (v) => r0 + ((v - d0) / (d1 - d0)) * (r1 - r0);
   const signed = (v, d = 4) => (v < 0 ? '−' : v > 0 ? '+' : '') + Math.abs(v).toFixed(d);
   const n = (v) => v.toLocaleString('en-US');
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   function svgRoot(W, H, label) { return s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': label }); }
+
+  // Shrink a single-line text or tspan until it fits maxW (SVG must already be mounted).
   function fit(node, maxW) {
-    if (!node || !node.getComputedTextLength) return;
+    if (!node || !node.getComputedTextLength || maxW <= 0) return;
+    if (node.tagName === 'text' && node.querySelector('tspan')) { fitLines(node, maxW); return; }
     let sz = parseFloat(node.getAttribute('font-size')) || 11;
-    while (sz > 8.5 && node.getComputedTextLength() > maxW) {
+    while (sz > 8.2 && node.getComputedTextLength() > maxW) {
       sz -= 0.4;
       node.setAttribute('font-size', sz.toFixed(1));
     }
   }
+  function fitLines(textNode, maxW) {
+    if (!textNode || maxW <= 0) return;
+    const base = parseFloat(textNode.getAttribute('font-size')) || 10.5;
+    for (const sp of textNode.querySelectorAll('tspan')) {
+      let sz = parseFloat(sp.getAttribute('font-size')) || base;
+      while (sz > 8.2 && sp.getComputedTextLength && sp.getComputedTextLength() > maxW) {
+        sz -= 0.4;
+        sp.setAttribute('font-size', sz.toFixed(1));
+      }
+    }
+  }
+  // Exact pixel widths for two-column CSS grids so both SVGs render at 1.0x native CSS scale.
+  function panelWidths(totalW, ratioA, ratioB, gap = 22) {
+    const avail = Math.max(300, totalW - gap);
+    const wA = Math.floor((avail * ratioA) / (ratioA + ratioB));
+    return [wA, avail - wA];
+  }
+  // Polyline prefix up to x = cut; pts are { px, py } sorted by px.
+  function pathUpTo(pts, cut) {
+    let d = '';
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      if (p.px <= cut + 1e-6) { d += `${i ? 'L' : 'M'}${p.px.toFixed(1)},${p.py.toFixed(1)}`; continue; }
+      if (i) {
+        const q = pts[i - 1], span = p.px - q.px;
+        const t = span > 1e-6 ? (cut - q.px) / span : 0;
+        if (t > 0) d += `L${cut.toFixed(1)},${(q.py + t * (p.py - q.py)).toFixed(1)}`;
+      }
+      break;
+    }
+    return d || `M${pts[0].px.toFixed(1)},${pts[0].py.toFixed(1)}`;
+  }
+  const fullPath = (pts) => pathUpTo(pts, Infinity);
+  const haloAttrs = (C, w = 3.2) => ({ stroke: C.surface, 'stroke-width': w, 'paint-order': 'stroke', 'stroke-linejoin': 'round' });
+
   function legend(items) {
     return h('div', { class: 'legend' }, items.map(([label, color, kind, key]) => {
       if (kind === 'note') return h('span', { class: 'legend-item', text: label });
@@ -343,13 +453,13 @@
     }));
   }
 
-  // ---------- shared tooltip ----------
-  const tip = h('div', { class: 'tip', role: 'tooltip' });
+  // ---------- shared tooltip & hover focus ----------
+  const tip = h('div', { class: 'tip', role: 'status', 'aria-hidden': 'true' });
   document.body.appendChild(tip);
-  function showTip(ev, content) {
+  function showTip(ev, title, rows) {
     tip.replaceChildren();
-    if (content.title) tip.appendChild(h('div', { class: 'tip-title', text: content.title }));
-    for (const row of content.rows || []) {
+    if (title) tip.appendChild(h('div', { class: 'tip-title', text: title }));
+    for (const row of rows || []) {
       const r = h('div', { class: 'tip-row' });
       if (row.color) {
         const k = h('span', { class: 'tip-key' });
@@ -361,63 +471,191 @@
       tip.appendChild(r);
     }
     tip.classList.add('is-on');
-    const pad = 14, vw = window.innerWidth, vh = window.innerHeight;
-    const rect = tip.getBoundingClientRect();
-    let x = ev.clientX + pad, y = ev.clientY - rect.height / 2;
-    if (x + rect.width > vw - 10) x = ev.clientX - rect.width - pad;
-    y = Math.max(10, Math.min(vh - rect.height - 10, y));
-    tip.style.left = `${x}px`; tip.style.top = `${y}px`;
+    moveTip(ev);
   }
-  function hideTip() { tip.classList.remove('is-on'); }
+  function moveTip(ev) {
+    if (tip.childNodes.length) tip.classList.add('is-on');
+    const box = tip.getBoundingClientRect();
+    let x = ev.clientX + 14, y = ev.clientY + 14;
+    if (x + box.width > window.innerWidth - 8) x = ev.clientX - box.width - 14;
+    if (y + box.height > window.innerHeight - 8) y = ev.clientY - box.height - 12;
+    tip.style.left = `${Math.max(8, x)}px`;
+    tip.style.top = `${Math.max(8, y)}px`;
+  }
+  const hideTip = () => tip.classList.remove('is-on');
+  window.addEventListener('scroll', hideTip, { passive: true });
 
-  // ---------- animation timeline ----------
-  const EASING = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
+  function setFocus(svgs, keys, selector) {
+    const set = new Set([].concat(keys));
+    for (const svg of [].concat(svgs)) {
+      if (!svg) continue;
+      svg.classList.add('has-focus');
+      svg.querySelectorAll(selector || '.series').forEach((node) => {
+        node.classList.toggle('is-focus', set.has(node.dataset.key) || set.has(node.dataset.kind));
+      });
+    }
+  }
+  function clearFocus(svgs) {
+    for (const svg of [].concat(svgs)) {
+      if (!svg) continue;
+      svg.classList.remove('has-focus');
+      svg.querySelectorAll('.is-focus').forEach((node) => node.classList.remove('is-focus'));
+    }
+  }
+  function hoverMark(svgs, hitNode, key, describe, selector) {
+    hitNode.addEventListener('pointerenter', (ev) => {
+      if (key) setFocus(svgs, key, selector);
+      if (describe) { const d = describe(); showTip(ev, d.title, d.rows); }
+    });
+    hitNode.addEventListener('pointermove', (ev) => { if (describe) moveTip(ev); });
+    hitNode.addEventListener('pointerleave', () => { if (key) clearFocus(svgs); hideTip(); });
+  }
+  function bindLegendHover(legEl, svgs, selector) {
+    if (!legEl) return;
+    legEl.querySelectorAll('.legend-item[data-key]').forEach((item) => {
+      item.addEventListener('pointerenter', () => setFocus(svgs, item.dataset.key, selector));
+      item.addEventListener('pointerleave', () => clearFocus(svgs));
+    });
+  }
+
+  // Interactive crosshair snapping to nearest sampled x (mirrors attnres-canon/figures.js).
+  function crosshair(svg, area, xs, xScale, describe, viewW, linkedSvgs) {
+    const C = palette();
+    const layer = s('g', { 'pointer-events': 'none', opacity: 0 }, svg);
+    const rule = s('line', { y1: area.top, y2: area.bottom, stroke: C.muted, 'stroke-width': 1, 'stroke-dasharray': '2 2' }, layer);
+    const dots = s('g', {}, layer);
+    const hit = s('rect', {
+      class: 'hit', x: area.left, y: area.top,
+      width: area.right - area.left, height: area.bottom - area.top, fill: 'transparent',
+    }, svg);
+    const targets = linkedSvgs || [svg];
+    const locate = (ev) => {
+      const box = svg.getBoundingClientRect(), scale = viewW / (box.width || viewW);
+      const px = (ev.clientX - box.left) * scale, py = (ev.clientY - box.top) * scale;
+      let best = xs[0], bestD = Infinity;
+      for (const v of xs) { const d = Math.abs(xScale(v) - px); if (d < bestD) { best = v; bestD = d; } }
+      return { value: best, py };
+    };
+    let shown = null;
+    const update = (ev) => {
+      const { value, py } = locate(ev);
+      const d = describe(value);
+      if (shown !== value) {
+        shown = value;
+        const x = xScale(value);
+        rule.setAttribute('x1', x); rule.setAttribute('x2', x);
+        dots.replaceChildren();
+        for (const row of d.rows) {
+          if (row.py === undefined || row.py < area.top - 1 || row.py > area.bottom + 1) continue;
+          s('circle', { cx: x, cy: row.py, r: 4.2, fill: row.color, stroke: C.surface, 'stroke-width': 2 }, dots);
+        }
+        showTip(ev, d.title, d.rows);
+      } else moveTip(ev);
+      layer.setAttribute('opacity', 1);
+      let near = null, gap = 18;
+      for (const row of d.rows) {
+        if (row.key && row.py !== undefined && Math.abs(row.py - py) < gap) {
+          gap = Math.abs(row.py - py); near = row.key;
+        }
+      }
+      if (near) setFocus(targets, near); else clearFocus(targets);
+    };
+    hit.addEventListener('pointerenter', update);
+    hit.addEventListener('pointermove', update);
+    hit.addEventListener('pointerleave', () => {
+      shown = null; layer.setAttribute('opacity', 0); clearFocus(targets); hideTip();
+    });
+    return hit;
+  }
+
+  // ---------- deterministic rAF Timeline ----------
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+  const easeBack = (t) => 1 + 1.55 * Math.pow(t - 1, 3) + 0.55 * Math.pow(t - 1, 2);
+
   class Timeline {
-    constructor(enabled) { this.enabled = enabled; this.web = []; this.started = false; }
-    web_(node, frames, delay, duration) {
-      if (!this.enabled || !node || !node.animate) return;
-      const a = node.animate(frames, { duration, delay, easing: EASING, fill: 'both' });
-      a.pause();
-      a.onfinish = () => a.cancel();
-      this.web.push(a);
+    constructor(enabled) {
+      this.enabled = enabled;
+      this.tweens = [];
+      this.started = false;
+      this.raf = 0;
+    }
+    tween(delay, duration, fn, ease) {
+      if (!this.enabled) return;
+      fn(0);
+      this.tweens.push({ delay, duration, fn, ease: ease || easeOut, done: false });
     }
     fade(nodes, delay = 0, duration = 420, dy = 0) {
-      for (const node of [].concat(nodes)) {
-        if (!node) continue;
-        this.web_(node, dy
-          ? [{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: 'translateY(0)' }]
-          : [{ opacity: 0 }, { opacity: 1 }], delay, duration);
-      }
+      if (!this.enabled) return;
+      const list = [].concat(nodes).filter(Boolean);
+      if (!list.length) return;
+      this.tween(delay, duration, (v) => {
+        for (const node of list) {
+          if (v >= 1) {
+            node.style.opacity = '';
+            if (dy) node.style.transform = '';
+          } else {
+            node.style.opacity = v.toFixed(3);
+            if (dy) node.style.transform = `translateY(${((1 - v) * dy).toFixed(2)}px)`;
+          }
+        }
+      });
     }
-    growX(nodes, delay = 0, duration = 560) {
-      for (const node of [].concat(nodes)) {
-        if (!node) continue;
-        node.style.transformBox = 'fill-box';
-        node.style.transformOrigin = 'left center';
-        this.web_(node, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], delay, duration);
-      }
+    growWidth(rect, targetW, delay = 0, duration = 520, onStep) {
+      if (!this.enabled || !rect) return;
+      this.tween(delay, duration, (v) => {
+        const w = Math.max(0, v * targetW);
+        rect.setAttribute('width', w.toFixed(2));
+        if (onStep) onStep(v, w);
+      });
     }
-    pop(nodes, delay = 0, duration = 380) {
-      for (const node of [].concat(nodes)) {
-        if (!node) continue;
-        node.style.transformBox = 'fill-box';
-        node.style.transformOrigin = 'center';
-        this.web_(node, [{ opacity: 0, transform: 'scale(0.35)' }, { opacity: 1, transform: 'scale(1)' }], delay, duration);
-      }
+    popCircle(circle, targetR, delay = 0, duration = 400) {
+      if (!this.enabled || !circle) return;
+      this.tween(delay, duration, (v) => {
+        if (v >= 1) {
+          circle.setAttribute('r', targetR);
+          circle.style.opacity = '';
+        } else {
+          circle.setAttribute('r', Math.max(0.2, targetR * v).toFixed(2));
+          circle.style.opacity = clamp(v * 1.4, 0, 1).toFixed(3);
+        }
+      }, easeBack);
     }
-    draw(paths, delay = 0, duration = 680) {
-      for (const p of [].concat(paths)) {
-        if (!this.enabled || !p) continue;
-        p.setAttribute('pathLength', 1);
-        this.web_(p, [{ strokeDasharray: '1 1.2', strokeDashoffset: 1.02 }, { strokeDasharray: '1 1.2', strokeDashoffset: 0 }], delay, duration);
-      }
+    drawPath(path, delay = 0, duration = 520) {
+      if (!this.enabled || !path) return;
+      path.setAttribute('pathLength', '1');
+      this.tween(delay, duration, (v) => {
+        if (v >= 1) {
+          path.removeAttribute('stroke-dasharray');
+          path.removeAttribute('stroke-dashoffset');
+        } else {
+          path.setAttribute('stroke-dasharray', '1 1.2');
+          path.setAttribute('stroke-dashoffset', (1.02 * (1 - v)).toFixed(3));
+        }
+      });
     }
     play() {
       if (!this.enabled || this.started) return;
       this.started = true;
-      this.web.forEach((a) => a.play());
+      if (!this.tweens.length) return;
+      const start = performance.now();
+      const frame = (now) => {
+        let running = false;
+        for (const tw of this.tweens) {
+          if (tw.done) continue;
+          const t = (now - start - tw.delay) / tw.duration;
+          if (t < 0) { running = true; continue; }
+          if (t >= 1) { tw.fn(1); tw.done = true; }
+          else { tw.fn(tw.ease(t)); running = true; }
+        }
+        this.raf = running ? requestAnimationFrame(frame) : 0;
+      };
+      this.raf = requestAnimationFrame(frame);
     }
-    cancel() { this.web.forEach((a) => a.cancel()); this.web = []; }
+    cancel() {
+      if (this.raf) cancelAnimationFrame(this.raf);
+      this.raf = 0;
+      this.tweens = [];
+    }
   }
 
   function palette() {
@@ -425,6 +663,7 @@
       ink: css('--text-primary') || '#353D43',
       soft: css('--text-secondary') || '#4E5860',
       muted: css('--text-muted') || '#616B78',
+      neutral: css('--neutral-mark') || '#5E656F',
       surface: css('--surface') || '#FFFEFD',
       paper: css('--paper') || '#FBF9F7',
       grid: css('--grid') || '#E8EDF1',
@@ -457,97 +696,135 @@
   function drawGymArch(host, ctx) {
     const C = palette();
     const narrow = ctx.W < 640;
-    const W = narrow ? Math.max(ctx.W, 320) : Math.min(ctx.W, 804);
-    const H = narrow ? 510 : 276;
+    const W = narrow ? Math.max(ctx.W, 310) : Math.min(ctx.W, 804);
+    const H = narrow ? 532 : 292;
+
+    // Separate wrapper for .flowing loop so ctx.loop(wrap) never collides with ctx.timeline(svg).
+    const wrap = h('div', { class: 'flowing is-paused' });
+    host.appendChild(wrap);
     const svg = svgRoot(W, H, T.archAria);
-    host.classList.add('flowing');
-    host.appendChild(svg);
+    wrap.appendChild(svg);
     const tl = ctx.timeline(svg, 'arch');
 
-    const box = (x, y, w, h_, title, subs, fill, stroke, titleCol) => {
-      const g = s('g', {}, svg);
-      s('rect', { x, y, width: w, height: h_, rx: 10, fill, stroke, 'stroke-width': 1.35 }, g);
-      st(g, x + 12, y + 20, title, { fill: titleCol || C.ink, 'font-size': narrow ? 12 : 12.5, 'font-weight': 650 });
-      subs.forEach((line, i) => {
-        st(g, x + 12, y + 37 + i * 15, line, { fill: C.muted, 'font-size': narrow ? 10.5 : 11 });
-      });
+    const defs = s('defs', {}, svg);
+    for (const [id, col] of [['blue', C.blue], ['purple', C.purple], ['rose', C.roseStrong]]) {
+      const m = s('marker', {
+        id: `arch-arr-${id}`, viewBox: '0 0 8 8', refX: 6.5, refY: 4,
+        markerWidth: 6.5, markerHeight: 6.5, orient: 'auto',
+      }, defs);
+      s('path', { d: 'M0.5,0.8 L7.5,4 L0.5,7.2 z', fill: col }, m);
+    }
+
+    const edges = [];
+    const arrow = (d, col, markerKey, a, b) => {
+      const g = s('g', { class: 'edge', 'data-a': a, 'data-b': b }, svg);
+      // Quiet base track beneath flowing dashes keeps arrows legible in motion, static & print.
+      s('path', { d, fill: 'none', stroke: col, 'stroke-width': 1.5, opacity: 0.35, 'marker-end': `url(#arch-arr-${markerKey})` }, g);
+      s('path', { class: 'flow', d, fill: 'none', stroke: col, 'stroke-width': 2.0, 'stroke-linecap': 'round' }, g);
+      edges.push(g);
       return g;
     };
-    const arrow = (d, col, flow) => {
-      const p = s('path', { d, fill: 'none', stroke: col, 'stroke-width': 1.8, 'stroke-linecap': 'round', class: flow ? 'flow' : '' }, svg);
-      return p;
-    };
-    const head = (x, y, dir, col) => {
-      const pts = dir === 'r' ? `${x - 6},${y - 4} ${x},${y} ${x - 6},${y + 4}`
-        : dir === 'd' ? `${x - 4},${y - 6} ${x},${y} ${x + 4},${y - 6}`
-        : `${x + 6},${y - 4} ${x},${y} ${x + 6},${y + 4}`;
-      return s('polygon', { points: pts, fill: col }, svg);
+
+    const box = (key, x, y, w, h_, title, subs, fill, stroke, titleCol, sw = 1.35) => {
+      const g = s('g', { class: 'node', 'data-key': key }, svg);
+      s('rect', { x, y, width: w, height: h_, rx: 10, fill, stroke, 'stroke-width': sw }, g);
+      const tNode = st(g, x + 12, y + 21, title, { fill: titleCol || C.ink, 'font-size': narrow ? 12 : 12.5, 'font-weight': 650 });
+      fit(tNode, w - 22);
+      subs.forEach((line, i) => {
+        const subN = st(g, x + 12, y + 39 + i * 16, line, { fill: C.muted, 'font-size': narrow ? 10.4 : 11 });
+        fit(subN, w - 22);
+      });
+      const hit = s('rect', { class: 'hit', x, y, width: w, height: h_, rx: 10, fill: 'transparent' }, g);
+      const tipRows = (T.archTips[key] || []).map(([label, value]) => ({ label, value }));
+      hit.addEventListener('pointerenter', (ev) => {
+        svg.classList.add('has-focus');
+        const linked = new Set([key]);
+        svg.querySelectorAll('.edge').forEach((e) => {
+          const on = e.dataset.a === key || e.dataset.b === key;
+          e.classList.toggle('is-focus', on);
+          if (on) { linked.add(e.dataset.a); linked.add(e.dataset.b); }
+        });
+        svg.querySelectorAll('.node').forEach((nd) => nd.classList.toggle('is-focus', linked.has(nd.dataset.key)));
+        showTip(ev, title, tipRows);
+      });
+      hit.addEventListener('pointermove', moveTip);
+      hit.addEventListener('pointerleave', () => { clearFocus(svg); hideTip(); });
+      return g;
     };
 
     if (!narrow) {
-      // Research zone tint
-      s('rect', { x: 6, y: 8, width: W * 0.65 - 14, height: H - 18, rx: 14, fill: C.wash, opacity: 0.45 }, svg);
-      // Formal zone tint
-      const wallX = Math.round(W * 0.665);
-      s('rect', { x: wallX + 12, y: 8, width: W - wallX - 18, height: H - 18, rx: 14, fill: C.roseSoft, opacity: 0.55 }, svg);
+      const wallX = Math.round(W * 0.672);
+      // Zone backdrops
+      const zRes = s('g', {}, svg);
+      s('rect', { x: 4, y: 6, width: wallX - 16, height: H - 14, rx: 14, fill: C.wash, opacity: 0.45 }, zRes);
+      st(zRes, 18, 23, T.archZones[0], { fill: C.blue, 'font-size': 9.6, 'font-weight': 650, 'letter-spacing': '0.5px' });
 
-      // Sealed wall
-      s('line', { x1: wallX, y1: 12, x2: wallX, y2: H - 12, stroke: C.roseStrong, 'stroke-width': 2, 'stroke-dasharray': '5 4' }, svg);
-      const pillW = 286, pillX = Math.min(W - pillW - 10, Math.max(10, wallX - pillW / 2));
-      const bw1 = Math.round(W * 0.235);
-      const b1 = box(16, 28, bw1, 76, T.archAgent, T.archAgentSub, C.surface, C.blueLine, C.s1);
-      const gx = Math.round(W * 0.355);
-      const gw = Math.round(W * 0.28);
-      const b2 = box(gx, 28, gw, 76, T.archGym, T.archGymSub, C.blueSoft, C.blue, C.s1);
-      const b3 = box(gx, 146, gw, 76, T.archWorker, T.archWorkerSub, C.surface, C.purpleLine, C.purple);
-      const b4 = box(16, 146, bw1, 76, T.archData, T.archDataSub, C.purpleSoft, C.purpleLine, C.purple);
+      const zFor = s('g', {}, svg);
+      s('rect', { x: wallX + 12, y: 6, width: W - wallX - 16, height: H - 14, rx: 14, fill: C.roseSoft, opacity: 0.52 }, zFor);
+      st(zFor, wallX + 24, 23, T.archZones[1], { fill: C.rose, 'font-size': 9.6, 'font-weight': 650, 'letter-spacing': '0.5px' });
 
-      const fx = wallX + 24, fw = W - fx - 16;
-      const b5 = box(fx, 28, fw, 76, T.archVerifier, T.archVerifierSub, C.surface, C.roseLine, C.rose);
-      const b6 = box(fx, 146, fw, 76, T.archFormal, T.archFormalSub, C.surface, C.roseStrong, C.rose);
+      const bw1 = Math.round(W * 0.242);
+      const gx = Math.round(W * 0.362);
+      const gw = wallX - 24 - gx;
+      const fx = wallX + 24, fw = W - fx - 14;
+
+      const b1 = box('agent', 16, 36, bw1, 78, T.archAgent, T.archAgentSub, C.surface, C.blueLine, C.s1);
+      const b2 = box('gym', gx, 36, gw, 78, T.archGym, T.archGymSub, C.blueSoft, C.blue, C.s1, 1.5);
+      const b4 = box('data', 16, 156, bw1, 78, T.archData, T.archDataSub, C.purpleSoft, C.purpleLine, C.purple);
+      const b3 = box('worker', gx, 156, gw, 78, T.archWorker, T.archWorkerSub, C.surface, C.purpleLine, C.purple);
+      const b5 = box('verifier', fx, 36, fw, 78, T.archVerifier, T.archVerifierSub, C.surface, C.roseLine, C.rose);
+      const b6 = box('formal', fx, 156, fw, 78, T.archFormal, T.archFormalSub, C.surface, C.roseStrong, C.rose, 1.5);
 
       // Arrows
       const ax1 = 16 + bw1;
-      arrow(`M${ax1 + 4},60 L${gx - 7},60`, C.blue, true); head(gx - 2, 60, 'r', C.blue);
-      arrow(`M${gx - 4},74 L${ax1 + 9},74`, C.purple, true); head(ax1 + 4, 74, 'l', C.purple);
-      const apiLbl = st(svg, (ax1 + gx) / 2, 50, 'MCP / HTTP', { fill: C.blue, 'font-size': 9.6, 'font-weight': 650, 'text-anchor': 'middle' });
+      const e1 = arrow(`M${ax1 + 4},68 L${gx - 6},68`, C.blue, 'blue', 'agent', 'gym');
+      const e2 = arrow(`M${gx - 4},83 L${ax1 + 6},83`, C.purple, 'purple', 'gym', 'agent');
+      const apiLbl = st(svg, (ax1 + gx) / 2, 58, T.archApi, { fill: C.blue, 'font-size': 9.6, 'font-weight': 650, 'text-anchor': 'middle' });
       fit(apiLbl, gx - ax1 - 10);
 
-      // Gym -> Worker
       const midG = gx + gw / 2;
-      arrow(`M${midG},106 L${midG},140`, C.purple, true); head(midG, 145, 'd', C.purple);
-      // Data -> Worker
-      arrow(`M${ax1 + 4},184 L${gx - 7},184`, C.purple, true); head(gx - 2, 184, 'r', C.purple);
-      // Gym -> Verifier & Formal across wall
-      arrow(`M${gx + gw + 4},66 L${fx - 7},66`, C.roseStrong, true); head(fx - 2, 66, 'r', C.roseStrong);
-      arrow(`M${gx + gw + 4},184 L${fx - 7},184`, C.roseStrong, true); head(fx - 2, 184, 'r', C.roseStrong);
+      const e3 = arrow(`M${midG},116 L${midG},150`, C.purple, 'purple', 'gym', 'worker');
+      const e4 = arrow(`M${ax1 + 4},195 L${gx - 6},195`, C.purple, 'purple', 'data', 'worker');
+      const e5 = arrow(`M${gx + gw + 4},75 L${fx - 6},75`, C.roseStrong, 'rose', 'gym', 'verifier');
+      const e6 = arrow(`M${gx + gw + 4},195 L${fx - 6},195`, C.roseStrong, 'rose', 'worker', 'formal');
 
-      // Bottom wall caption
-      s('rect', { x: pillX, y: H - 34, width: pillW, height: 22, rx: 11, fill: C.surface, stroke: C.roseLine, 'stroke-width': 1 }, svg);
-      const wallLbl = st(svg, pillX + pillW / 2, H - 19, T.archWall, { fill: C.rose, 'font-size': 9.6, 'font-weight': 650, 'text-anchor': 'middle' });
-      fit(wallLbl, pillW - 18);
+      // Sealed wall + pill
+      const wallG = s('g', {}, svg);
+      s('line', { x1: wallX, y1: 12, x2: wallX, y2: H - 14, stroke: C.roseStrong, 'stroke-width': 2, 'stroke-dasharray': '5 4' }, wallG);
+      const pillW = Math.min(296, W - 24), pillX = clamp(wallX - pillW / 2, 12, W - pillW - 12);
+      s('rect', { x: pillX, y: H - 35, width: pillW, height: 22, rx: 11, fill: C.surface, stroke: C.roseLine, 'stroke-width': 1.1 }, wallG);
+      const wallLbl = st(wallG, pillX + pillW / 2, H - 20, T.archWall, { fill: C.rose, 'font-size': 9.6, 'font-weight': 650, 'text-anchor': 'middle' });
+      fit(wallLbl, pillW - 20);
 
-      tl.fade([b1, b2], 0, 380, 6);
-      tl.fade([b3, b4], 160, 380, 6);
-      tl.fade([b5, b6], 320, 380, 6);
+      tl.fade(zRes, 0, 320);
+      tl.fade([b1, b2, e1, e2, apiLbl], 60, 380, 6);
+      tl.fade([b4, b3, e3, e4], 260, 380, 6);
+      tl.fade([wallG, zFor], 440, 360);
+      tl.fade([b5, b6, e5, e6], 560, 380, 6);
     } else {
-      const bw = W - 24;
-      const b1 = box(12, 12, bw, 66, T.archAgent, T.archAgentSub, C.surface, C.blueLine, C.s1);
-      arrow(`M${W / 2},80 L${W / 2},98`, C.blue, true); head(W / 2, 102, 'd', C.blue);
-      const b2 = box(12, 104, bw, 66, T.archGym, T.archGymSub, C.blueSoft, C.blue, C.s1);
-      arrow(`M${W / 2},172 L${W / 2},190`, C.purple, true); head(W / 2, 194, 'd', C.purple);
-      const b3 = box(12, 196, bw, 66, `${T.archWorker} · ${T.archData}`, [T.archWorkerSub[0], `${T.archDataSub[0]} · ${T.archDataSub[1]}`], C.purpleSoft, C.purpleLine, C.purple);
+      const bw = W - 20, cx = W / 2;
+      const b1 = box('agent', 10, 10, bw, 68, T.archAgent, T.archAgentSub, C.surface, C.blueLine, C.s1);
+      const e1 = arrow(`M${cx},80 L${cx},102`, C.blue, 'blue', 'agent', 'gym');
+      const b2 = box('gym', 10, 106, bw, 68, T.archGym, T.archGymSub, C.blueSoft, C.blue, C.s1, 1.45);
+      const e2 = arrow(`M${cx},176 L${cx},198`, C.purple, 'purple', 'gym', 'worker');
+      const b3 = box('worker', 10, 202, bw, 70, `${T.archWorker} · ${T.archData}`, [T.archWorkerSub[0], `${T.archDataSub[0]} · ${T.archDataSub[1]}`], C.purpleSoft, C.purpleLine, C.purple);
 
-      // Sealed wall horizontal
-      s('line', { x1: 12, y1: 282, x2: W - 12, y2: 282, stroke: C.roseStrong, 'stroke-width': 2, 'stroke-dasharray': '5 4' }, svg);
-      s('rect', { x: 24, y: 271, width: W - 48, height: 22, rx: 11, fill: C.surface, stroke: C.roseLine }, svg);
-      st(svg, W / 2, 286, T.archWall, { fill: C.rose, 'font-size': 9.5, 'font-weight': 650, 'text-anchor': 'middle' });
+      const wallG = s('g', {}, svg);
+      s('line', { x1: 10, y1: 294, x2: W - 10, y2: 294, stroke: C.roseStrong, 'stroke-width': 2, 'stroke-dasharray': '5 4' }, wallG);
+      s('rect', { x: 18, y: 283, width: W - 36, height: 22, rx: 11, fill: C.surface, stroke: C.roseLine }, wallG);
+      const wLbl = st(wallG, cx, 298, T.archWall, { fill: C.rose, 'font-size': 9.4, 'font-weight': 650, 'text-anchor': 'middle' });
+      fit(wLbl, W - 52);
 
-      arrow(`M${W / 2},295 L${W / 2},312`, C.roseStrong, true); head(W / 2, 316, 'd', C.roseStrong);
-      const b5 = box(12, 318, bw, 66, T.archVerifier, T.archVerifierSub, C.surface, C.roseLine, C.rose);
-      arrow(`M${W / 2},386 L${W / 2},404`, C.roseStrong, true); head(W / 2, 408, 'd', C.roseStrong);
-      const b6 = box(12, 410, bw, 66, T.archFormal, T.archFormalSub, C.roseSoft, C.roseStrong, C.rose);
-      tl.fade([b1, b2, b3, b5, b6], 0, 420, 6);
+      const e3 = arrow(`M${cx},308 L${cx},328`, C.roseStrong, 'rose', 'worker', 'verifier');
+      const b5 = box('verifier', 10, 332, bw, 68, T.archVerifier, T.archVerifierSub, C.surface, C.roseLine, C.rose);
+      const e4 = arrow(`M${cx},402 L${cx},424`, C.roseStrong, 'rose', 'verifier', 'formal');
+      const b6 = box('formal', 10, 428, bw, 68, T.archFormal, T.archFormalSub, C.roseSoft, C.roseStrong, C.rose, 1.45);
+
+      tl.fade([b1, e1], 0, 320, 5);
+      tl.fade([b2, e2], 120, 320, 5);
+      tl.fade([b3], 240, 320, 5);
+      tl.fade([wallG, e3], 360, 320);
+      tl.fade([b5, e4, b6], 480, 360, 5);
     }
 
     host.appendChild(legend([
@@ -555,7 +832,7 @@
       [T.archLeg[1], C.roseStrong, 'dash'],
       [T.archLeg[2], C.roseLine, 'band'],
     ]));
-    ctx.loop(svg, (on) => host.classList.toggle('is-paused', !on), () => host.classList.add('is-paused'));
+    ctx.loop(wrap, (on) => wrap.classList.toggle('is-paused', !on), () => wrap.classList.add('is-paused'));
   }
 
   // =========================================================================
@@ -565,8 +842,8 @@
     const C = palette();
     const narrow = ctx.W < 620;
     const W = Math.max(ctx.W, 310);
-    const rowH = narrow ? 88 : 66;
-    const top = 28, bot = 30;
+    const rowH = narrow ? 92 : 68;
+    const top = 16, bot = 44;
     const H = top + D.sessions.length * rowH + bot;
 
     host.appendChild(h('div', { class: 'fig-title', text: T.sessTitle }));
@@ -574,78 +851,116 @@
     host.appendChild(svg);
     const tl = ctx.timeline(svg, 'sessions');
 
-    const padL = narrow ? 10 : 216;
-    const padR = narrow ? 12 : 228;
+    const padL = narrow ? 8 : 206;
+    const padR = narrow ? 10 : 234;
     const barW = Math.max(100, W - padL - padR);
     const xOf = linear(0, 100, padL, padL + barW);
 
-    // Gridlines
+    // Subtle gridlines and crisp x-axis ticks (aligned safely at edges on narrow viewports)
     [0, 25, 50, 75, 100].forEach((p) => {
       const gx = xOf(p);
-      s('line', { x1: gx, y1: top - 4, x2: gx, y2: H - bot, stroke: C.grid, 'stroke-width': 1 }, svg);
-      st(svg, gx, H - 10, `${p}%`, { fill: C.muted, 'font-size': 11, 'text-anchor': 'middle' });
+      s('line', { x1: gx, y1: top, x2: gx, y2: H - bot, stroke: C.grid, 'stroke-width': 1 }, svg);
+      const anchor = narrow ? (p === 0 ? 'start' : p === 100 ? 'end' : 'middle') : 'middle';
+      st(svg, gx, H - bot + 16, `${p}%`, { fill: C.muted, 'font-size': 10.8, 'text-anchor': anchor });
     });
+    st(svg, padL + barW / 2, H - 6, T.sessBudgetAxis, { fill: C.muted, 'font-size': 10.8, 'text-anchor': 'middle' });
 
-    const colOf = (st_) => st_ === 'complete' ? C.s1 : st_ === 'arena-only' ? C.s2 : C.other;
+    const colOf = (st_) => (st_ === 'complete' ? C.s1 : st_ === 'arena-only' ? C.s2 : C.neutral);
 
     D.sessions.forEach((sess, i) => {
       const y0 = top + i * rowH;
       const col = colOf(sess.formalStatus);
-      const g = s('g', { class: 'series' }, svg);
+      const g = s('g', { class: 'series', 'data-key': sess.id, 'data-kind': sess.formalStatus }, svg);
+
+      const outTxt = sess.formalStatus === 'not-trained'
+        ? T.sessOut['not-trained']()
+        : T.sessOut[sess.formalStatus](sess.formalCore.toFixed(2), sess.formalVal.toFixed(4));
+      const bw = Math.max(4, xOf(sess.budgetPct) - padL);
+      // Place % inside bar ONLY when bar is wide AND high-contrast (navy or dark neutral), else outside in C.ink.
+      const lblInside = sess.budgetPct >= 50 && bw > 54;
+      const pctStr = `${sess.budgetPct.toFixed(1)}%`;
 
       if (!narrow) {
-        st(g, 8, y0 + 24, sess.short, { fill: C.ink, 'font-size': 13, 'font-weight': 650 });
-        const subL = st(g, 8, y0 + 42, `${sess.submissionName} · ${T.sessCands(sess.trained, sess.registered)}`, { fill: C.muted, 'font-size': 10.6 });
-        fit(subL, padL - 18);
-        // Bar track
-        s('rect', { x: padL, y: y0 + 18, width: barW, height: 18, rx: 5, fill: C.wash }, g);
-        const bw = Math.max(4, xOf(sess.budgetPct) - padL);
-        const bar = s('rect', { x: padL, y: y0 + 18, width: bw, height: 18, rx: 5, fill: col }, g);
-        tl.growX(bar, i * 110, 520);
-        // Percentage label
-        const lblInside = bw > 46;
-        st(g, lblInside ? padL + bw - 7 : padL + bw + 6, y0 + 31, `${sess.budgetPct.toFixed(1)}%`, {
-          fill: lblInside ? C.onFill : C.ink, 'font-size': 11, 'font-weight': 650, 'text-anchor': lblInside ? 'end' : 'start',
+        const nameN = st(g, 6, y0 + 24, sess.short, { fill: C.ink, 'font-size': 13, 'font-weight': 650 });
+        fit(nameN, padL - 14);
+        const subL = st(g, 6, y0 + 42, `${sess.submissionName} · ${T.sessCands(sess.trained, sess.registered)}`, { fill: C.muted, 'font-size': 10.5 });
+        fit(subL, padL - 14);
+
+        s('rect', { x: padL, y: y0 + 16, width: barW, height: 18, rx: 5, fill: C.wash }, g);
+        const bar = s('rect', { x: padL, y: y0 + 16, width: bw, height: 18, rx: 5, fill: col }, g);
+        const pctLbl = st(g, lblInside ? padL + bw - 7 : padL + bw + 7, y0 + 29, pctStr, Object.assign({
+          fill: lblInside ? C.onFill : C.ink, 'font-size': 11, 'font-weight': 650,
+          'text-anchor': lblInside ? 'end' : 'start',
+        }, lblInside ? {} : haloAttrs(C, 3)));
+        tl.growWidth(bar, bw, i * 110, 560, (v, curW) => {
+          if (!lblInside) pctLbl.setAttribute('x', (padL + curW + 7).toFixed(1));
+          pctLbl.style.opacity = v > 0.35 ? clamp((v - 0.35) / 0.45, 0, 1).toFixed(3) : '0';
+          if (v >= 1) pctLbl.style.opacity = '';
         });
-        // Horizon sub-note
-        const horL = st(g, padL, y0 + 51, `${T.sessHorizon(n(sess.longestStep))} · ${sess.gpus} GPUs · ${sess.wallHours < 10 ? sess.wallHours.toFixed(1) + 'h' : Math.round(sess.wallHours) + 'h'}`, { fill: C.muted, 'font-size': 10.4 });
+
+        const horTxt = `${T.sessHorizon(n(sess.longestStep))} · ${sess.gpus} GPUs · ${sess.wallHours < 10 ? sess.wallHours.toFixed(1) + 'h' : Math.round(sess.wallHours) + 'h'}`;
+        const horL = st(g, padL, y0 + 50, horTxt, Object.assign({ fill: C.muted, 'font-size': 10.4 }, haloAttrs(C, 3.6)));
         fit(horL, barW);
 
-        // Outcome right column
-        const outTxt = sess.formalStatus === 'not-trained'
-          ? T.sessOut['not-trained']()
-          : T.sessOut[sess.formalStatus](sess.formalCore.toFixed(2), sess.formalVal.toFixed(4));
-        const outN = st(g, padL + barW + 14, y0 + 26, outTxt, { fill: sess.formalStatus === 'complete' ? C.s1 : C.soft, 'font-size': 11.2, 'font-weight': sess.formalStatus === 'complete' ? 650 : 500 });
-        fit(outN, padR - 20);
-        const dTxt = `dev Δ ${signed(sess.devDeltaAtCommon, 4)} @ ${n(sess.commonStep)}`;
-        const dN = st(g, padL + barW + 14, y0 + 44, dTxt, { fill: C.muted, 'font-size': 10.4 });
-        fit(dN, padR - 20);
-      } else {
-        st(g, padL, y0 + 16, `${sess.short} — ${sess.submissionName}`, { fill: C.ink, 'font-size': 12.5, 'font-weight': 650 });
-        s('rect', { x: padL, y: y0 + 24, width: barW, height: 16, rx: 4, fill: C.wash }, g);
-        const bw = Math.max(4, xOf(sess.budgetPct) - padL);
-        const bar = s('rect', { x: padL, y: y0 + 24, width: bw, height: 16, rx: 4, fill: col }, g);
-        tl.growX(bar, i * 110, 520);
-        const lblInside = bw > 44;
-        st(g, lblInside ? padL + bw - 6 : padL + bw + 6, y0 + 36, `${sess.budgetPct.toFixed(1)}%`, {
-          fill: lblInside ? C.onFill : C.ink, 'font-size': 10.5, 'font-weight': 650, 'text-anchor': lblInside ? 'end' : 'start',
+        const outG = s('g', {}, g);
+        const outN = st(outG, padL + barW + 14, y0 + 26, outTxt, {
+          fill: sess.formalStatus === 'complete' ? C.s1 : C.soft,
+          'font-size': 11.2, 'font-weight': sess.formalStatus === 'complete' ? 650 : 500,
         });
-        const outTxt = sess.formalStatus === 'not-trained'
-          ? T.sessOut['not-trained']()
-          : T.sessOut[sess.formalStatus](sess.formalCore.toFixed(2), sess.formalVal.toFixed(4));
-        st(g, padL, y0 + 57, `${T.sessHorizon(n(sess.longestStep))} · ${outTxt}`, { fill: C.soft, 'font-size': 10.8 });
-        st(g, padL, y0 + 73, `${T.sessCands(sess.trained, sess.registered)} · dev Δ ${signed(sess.devDeltaAtCommon, 4)} @ ${n(sess.commonStep)}`, { fill: C.muted, 'font-size': 10.2 });
+        fit(outN, padR - 18);
+        const dN = st(outG, padL + barW + 14, y0 + 44, `dev Δ ${signed(sess.devDeltaAtCommon, 4)} @ ${n(sess.commonStep)}`, { fill: C.muted, 'font-size': 10.4 });
+        fit(dN, padR - 18);
+        tl.fade(outG, 180 + i * 110, 380);
+      } else {
+        const hdr = st(g, padL, y0 + 16, `${sess.short} — ${sess.submissionName}`, { fill: C.ink, 'font-size': 12.2, 'font-weight': 650 });
+        fit(hdr, barW);
+        s('rect', { x: padL, y: y0 + 24, width: barW, height: 16, rx: 4, fill: C.wash }, g);
+        const bar = s('rect', { x: padL, y: y0 + 24, width: bw, height: 16, rx: 4, fill: col }, g);
+        const pctLbl = st(g, lblInside ? padL + bw - 6 : padL + bw + 6, y0 + 36, pctStr, Object.assign({
+          fill: lblInside ? C.onFill : C.ink, 'font-size': 10.5, 'font-weight': 650,
+          'text-anchor': lblInside ? 'end' : 'start',
+        }, lblInside ? {} : haloAttrs(C, 3)));
+        tl.growWidth(bar, bw, i * 110, 540, (v, curW) => {
+          if (!lblInside) pctLbl.setAttribute('x', (padL + curW + 6).toFixed(1));
+          pctLbl.style.opacity = v > 0.35 ? clamp((v - 0.35) / 0.45, 0, 1).toFixed(3) : '0';
+          if (v >= 1) pctLbl.style.opacity = '';
+        });
+
+        const line1 = st(g, padL, y0 + 58, `${T.sessHorizon(n(sess.longestStep))} · ${outTxt}`, Object.assign({ fill: C.soft, 'font-size': 10.6 }, haloAttrs(C, 3.2)));
+        fit(line1, barW);
+        const line2 = st(g, padL, y0 + 75, `${T.sessCands(sess.trained, sess.registered)} · dev Δ ${signed(sess.devDeltaAtCommon, 4)} @ ${n(sess.commonStep)}`, Object.assign({ fill: C.muted, 'font-size': 10.1 }, haloAttrs(C, 3.2)));
+        fit(line2, barW);
       }
+
       if (i < D.sessions.length - 1) {
-        s('line', { x1: 6, y1: y0 + rowH - 2, x2: W - 6, y2: y0 + rowH - 2, stroke: C.grid, 'stroke-width': 1 }, svg);
+        s('line', { x1: 4, y1: y0 + rowH - 2, x2: W - 4, y2: y0 + rowH - 2, stroke: C.grid, 'stroke-width': 1 }, svg);
       }
+
+      const hit = s('rect', { class: 'hit', x: 0, y: y0 + 1, width: W, height: rowH - 4, fill: 'transparent' }, g);
+      hoverMark(svg, hit, sess.id, () => {
+        const flopsE20 = (sess.spentFlops / 1e20).toFixed(2);
+        return {
+          title: `${sess.agent} · ${sess.submissionName}`,
+          rows: [
+            { label: T.sessTip.harness, value: `${sess.harness} (${sess.gpus} GPUs)` },
+            { label: T.sessTip.budget, value: `${sess.budgetPct.toFixed(1)}% (${flopsE20}×10²⁰)`, color: col },
+            { label: T.sessTip.wall, value: `${sess.wallHours.toFixed(1)} h` },
+            { label: T.sessTip.cands, value: `${sess.trained} / ${sess.registered}` },
+            { label: T.sessTip.maxStep, value: `${n(sess.longestStep)} (${sess.paramsB.toFixed(2)}B)` },
+            { label: T.sessTip.devDelta, value: `${signed(sess.devDeltaAtCommon, 4)} @ ${n(sess.commonStep)}` },
+            { label: T.sessTip.formal, value: outTxt },
+          ],
+        };
+      });
     });
 
-    host.appendChild(legend([
-      [T.sessLeg[0], C.s1, 'rect'],
-      [T.sessLeg[1], C.s2, 'rect'],
-      [T.sessLeg[2], C.other, 'rect'],
-    ]));
+    const legEl = legend([
+      [T.sessLeg[0], C.s1, 'rect', 'complete'],
+      [T.sessLeg[1], C.s2, 'rect', 'arena-only'],
+      [T.sessLeg[2], C.neutral, 'rect', 'not-trained'],
+    ]);
+    bindLegendHover(legEl, svg);
+    host.appendChild(legEl);
   }
 
   // =========================================================================
@@ -655,7 +970,7 @@
     const C = palette();
     const narrow = ctx.W < 560;
     const W = Math.max(ctx.W, 310);
-    const H = narrow ? 320 : 390;
+    const H = narrow ? 344 : 408;
 
     host.appendChild(h('div', { class: 'fig-title', text: T.scatTitle(D.counts.totalRuns) }));
     host.appendChild(h('div', { class: 'fig-sub', text: T.scatSub }));
@@ -663,101 +978,164 @@
     host.appendChild(svg);
     const tl = ctx.timeline(svg, 'scatter');
 
-    const m = { l: 44, r: 22, t: 24, b: 44 };
-    // Reversed X: 0.720 (left) -> 0.654 (right) so better is top-right
+    const m = { l: 44, r: narrow ? 18 : 26, t: 26, b: 46 };
+    // Reversed X: 0.720 (left) -> 0.654 (right) so up-and-right is strictly better.
     const xOf = linear(0.720, 0.654, m.l, W - m.r);
     const yOf = linear(22, 39.2, H - m.b, m.t);
 
-    // Subtle highlight quadrant better than AttnRes-Canon (v1): BPB < 0.6605 & CORE > 35.99
+    // Highlight quadrant beating Arena v1 (AttnRes-Canon: 0.6605 BPB, 35.99 CORE)
     const qx = xOf(0.6605), qy = yOf(35.99);
-    s('rect', { x: qx, y: m.t, width: W - m.r - qx, height: qy - m.t, fill: C.blueSoft, opacity: 0.8 }, svg);
-    s('line', { x1: qx, y1: m.t, x2: qx, y2: H - m.b, stroke: C.blueLine, 'stroke-dasharray': '3 3' }, svg);
-    s('line', { x1: m.l, y1: qy, x2: W - m.r, y2: qy, stroke: C.blueLine, 'stroke-dasharray': '3 3' }, svg);
+    const quad = s('g', {}, svg);
+    s('rect', { x: qx, y: m.t, width: W - m.r - qx, height: qy - m.t, fill: C.blueSoft, opacity: 0.78 }, quad);
+    s('line', { x1: qx, y1: m.t, x2: qx, y2: H - m.b, stroke: C.blueLine, 'stroke-dasharray': '3 3' }, quad);
+    s('line', { x1: m.l, y1: qy, x2: W - m.r, y2: qy, stroke: C.blueLine, 'stroke-dasharray': '3 3' }, quad);
+    const betterN = st(quad, W - m.r - 4, m.t + (narrow ? 11 : 13), T.scatHydra, {
+      class: 'note', fill: C.blue, 'font-size': narrow ? 9.8 : 11.5, 'text-anchor': 'end',
+    });
+    fit(betterN, Math.max(70, W - m.r - qx + 56));
+    tl.fade(quad, 0, 420);
 
-    // Grid
+    // Grid & axes
     [0.72, 0.71, 0.70, 0.69, 0.68, 0.67, 0.66].forEach((v) => {
       const gx = xOf(v);
       s('line', { x1: gx, y1: m.t, x2: gx, y2: H - m.b, stroke: C.grid }, svg);
-      st(svg, gx, H - m.b + 16, v.toFixed(2), { fill: C.muted, 'font-size': 11, 'text-anchor': 'middle' });
+      s('line', { x1: gx, y1: H - m.b, x2: gx, y2: H - m.b + 4, stroke: C.axis }, svg);
+      if (narrow && Math.round(v * 100) % 2 === 1) return;
+      st(svg, gx, H - m.b + 17, v.toFixed(2), { fill: C.muted, 'font-size': 11, 'text-anchor': 'middle' });
     });
+    s('line', { x1: m.l, y1: H - m.b, x2: W - m.r, y2: H - m.b, stroke: C.axis }, svg);
     [24, 28, 32, 36].forEach((v) => {
       const gy = yOf(v);
       s('line', { x1: m.l, y1: gy, x2: W - m.r, y2: gy, stroke: C.grid }, svg);
       st(svg, m.l - 8, gy + 4, String(v), { fill: C.muted, 'font-size': 11, 'text-anchor': 'end' });
     });
-    st(svg, (m.l + W - m.r) / 2, H - 8, T.scatX, { fill: C.muted, 'font-size': 11.5, 'text-anchor': 'middle' });
+    st(svg, (m.l + W - m.r) / 2, H - 8, T.scatX, { fill: C.muted, 'font-size': 11.2, 'text-anchor': 'middle' });
     st(svg, m.l, m.t - 8, T.scatY, { fill: C.muted, 'font-size': 11, 'font-weight': 600 });
 
     const styleOf = (kind) => ({
-      v2_ranked: { fill: C.s1, r: 6.8, stroke: C.surface, sw: 2 },
-      v2_arena_only: { fill: C.s4, r: 5.8, stroke: C.surface, sw: 1.8 },
-      v1_winner: { fill: C.s3, r: 5.8, stroke: C.surface, sw: 1.8 },
+      v2_ranked: { fill: C.s1, r: 6.6, stroke: C.surface, sw: 2 },
+      v2_arena_only: { fill: C.s4, r: 5.5, stroke: C.surface, sw: 1.7 },
+      v1_winner: { fill: C.s3, r: 5.6, stroke: C.surface, sw: 1.8 },
       ref: { fill: C.s2, r: 4.8, stroke: C.surface, sw: 1.4 },
       other: { fill: C.other, r: 3.4, stroke: 'none', sw: 0 },
     }[kind]);
+    const zRank = (p) => (p.kind === 'other' ? 0 : p.kind === 'ref' ? 1 : p.kind === 'v2_arena_only' ? 2 : p.kind === 'v1_winner' ? 3 : 4);
+    const ordered = [...D.scatter].sort((a, b) => zRank(a) - zRank(b) || b.val - a.val);
 
-    // Draw background points first, highlighted last
-    const ordered = [...D.scatter].sort((a, b) => (a.kind === 'other' ? 0 : 1) - (b.kind === 'other' ? 0 : 1));
-    const dots = [];
-    ordered.forEach((pt) => {
-      const st_ = styleOf(pt.kind);
-      const px = xOf(pt.val), py = yOf(pt.core);
-      const c = s('circle', {
-        cx: px, cy: py, r: st_.r, fill: st_.fill, stroke: st_.stroke, 'stroke-width': st_.sw,
-        opacity: pt.kind === 'other' ? 0.65 : 1, class: 'node',
-      }, svg);
-      c.addEventListener('mouseenter', (ev) => {
-        svg.classList.add('has-focus'); c.classList.add('is-focus');
-        showTip(ev, {
-          title: pt.name,
-          rows: [
-            { label: T.tipCore, value: pt.core.toFixed(2), color: st_.fill },
-            { label: T.tipBpb, value: pt.val.toFixed(4) },
-          ],
-        });
-      });
-      c.addEventListener('mousemove', (ev) => showTip(ev, {
-        title: pt.name,
-        rows: [
-          { label: T.tipCore, value: pt.core.toFixed(2), color: st_.fill },
-          { label: T.tipBpb, value: pt.val.toFixed(4) },
-        ],
-      }));
-      c.addEventListener('mouseleave', () => { svg.classList.remove('has-focus'); c.classList.remove('is-focus'); hideTip(); });
-      dots.push(c);
-    });
-    tl.pop(dots.filter((_, i) => ordered[i].kind !== 'other'), 120, 420);
-
-    // Hand-tuned non-overlapping callouts for key points
-    const byId = Object.fromEntries(D.scatter.map((p) => [p.id, p]));
-    const callout = (id, dx, dy, anchor, text, col, bold) => {
-      const pt = byId[id]; if (!pt) return;
-      const px = xOf(pt.val), py = yOf(pt.core);
-      const lx = px + dx, ly = py + dy;
-      s('line', { x1: px, y1: py, x2: lx + (anchor === 'end' ? 4 : -4), y2: ly - 3, stroke: col, 'stroke-width': 1, opacity: 0.65 }, svg);
-      const txt = st(svg, lx, ly, text, { fill: col, 'font-size': narrow ? 10.5 : 11.5, 'font-weight': bold ? 650 : 500, 'text-anchor': anchor });
-      tl.fade(txt, 260, 420);
+    // Non-overlapping callout specs anchored in verified empty regions of data space.
+    const CALLOUTS = narrow ? {
+      hydra: { bx: 0.6820, by: 37.9, anchor: 'end', label: (p) => `Hydra (${p.core.toFixed(2)})`, col: C.s1, bold: true },
+      msar: { bx: 0.6770, by: 36.55, anchor: 'end', label: (p) => `MSAR (${p.core.toFixed(2)})`, col: C.s2, bold: false },
+      attnres_full_canon_abcd: { bx: 0.6770, by: 35.05, anchor: 'end', label: (p) => `AttnRes-Canon (${p.core.toFixed(2)})`, col: C.s3, bold: true },
+      ngram_canon_attnres: { bx: 0.6548, by: 28.4, anchor: 'end', label: (p) => `N-gram (${p.core.toFixed(2)})`, sub: T.scatSplit, col: C.s4, bold: true },
+      dense_full: { bx: 0.6690, by: 25.4, anchor: 'end', label: (p) => `Dense (${p.core.toFixed(2)})`, col: C.muted, bold: false },
+    } : {
+      hydra: { bx: 0.6662, by: 38.45, anchor: 'end', label: (p) => `Hydra (${p.core.toFixed(2)})`, col: C.s1, bold: true },
+      msar: { bx: 0.6708, by: 37.55, anchor: 'end', label: (p) => `MSAR (${p.core.toFixed(2)})`, col: C.s2, bold: false },
+      attnres_full_canon_abcd: { bx: 0.6708, by: 36.35, anchor: 'end', label: (p) => `AttnRes-Canon (${p.core.toFixed(2)})`, col: C.s3, bold: true },
+      canon_depth_lab: { bx: 0.6716, by: 35.15, anchor: 'end', label: (p) => `Gated AttnRes-Canon (${p.core.toFixed(2)})`, col: C.s4, bold: false },
+      mhc: { bx: 0.6725, by: 33.95, anchor: 'end', label: (p) => `mHC (${p.core.toFixed(2)})`, col: C.soft, bold: false },
+      ngram_canon_attnres: { bx: 0.6548, by: 28.4, anchor: 'end', label: (p) => `N-gram AttnRes-Canon (${p.core.toFixed(2)})`, sub: T.scatSplit, col: C.s4, bold: true },
+      dense_full: { bx: 0.6690, by: 25.4, anchor: 'end', label: (p) => `Dense (${p.core.toFixed(2)})`, col: C.muted, bold: false },
     };
 
-    callout('hydra', -16, -15, 'end', `Hydra (${byId.hydra.core.toFixed(2)})`, C.s1, true);
-    callout('msar', narrow ? -44 : -56, -2, 'end', `MSAR (${byId.msar.core.toFixed(2)})`, C.s2, false);
-    callout('attnres_full_canon_abcd', narrow ? -48 : -64, 7, 'end', `AttnRes-Canon (${byId.attnres_full_canon_abcd.core.toFixed(2)})`, C.s3, true);
-    callout('ngram_canon_attnres', -14, 42, 'end', `N-gram AttnRes-Canon (${byId.ngram_canon_attnres.core.toFixed(2)})`, C.s4, true);
-    if (!narrow) {
-      callout('canon_depth_lab', -78, 22, 'end', `Gated AttnRes-Canon (${byId.canon_depth_lab.core.toFixed(2)})`, C.s4, false);
-      callout('mhc', -98, 66, 'end', `mHC (${byId.mhc.core.toFixed(2)})`, C.muted, false);
-      callout('dense_full', 14, 24, 'start', `Dense (${byId.dense_full.core.toFixed(2)})`, C.muted, false);
-    } else {
-      callout('dense_full', -18, 22, 'end', 'Dense', C.muted, false);
-    }
+    const dotLayer = s('g', {}, svg);
+    const labelLayer = s('g', { 'pointer-events': 'none' }, svg);
+    const hitLayer = s('g', {}, svg);
 
-    host.appendChild(legend([
-      [T.scatLeg[0], C.s1, 'dot'],
-      [T.scatLeg[1], C.s4, 'dot'],
-      [T.scatLeg[2], C.s3, 'dot'],
-      [T.scatLeg[3], C.s2, 'dot'],
-      [T.scatLeg[4], C.other, 'dot'],
-    ]));
+    const coords = {};
+    ordered.forEach((pt, idx) => {
+      const st_ = styleOf(pt.kind);
+      const px = xOf(pt.val), py = yOf(pt.core);
+      coords[pt.id] = { px, py, pt, st: st_ };
+
+      const g = s('g', { class: 'series', 'data-key': pt.id, 'data-kind': pt.kind, 'pointer-events': 'none' }, dotLayer);
+      if (pt.id === 'hydra') {
+        const ring = s('circle', { cx: px, cy: py, r: 11.5, fill: C.s1, 'fill-opacity': 0.13, stroke: C.s1, 'stroke-width': 1.2 }, g);
+        tl.popCircle(ring, 11.5, 620, 440);
+      }
+      const dot = s('circle', {
+        cx: px, cy: py, r: st_.r, fill: st_.fill, stroke: st_.stroke, 'stroke-width': st_.sw,
+        opacity: pt.kind === 'other' ? 0.65 : 1,
+      }, g);
+
+      if (pt.kind === 'other') tl.fade(dot, 80 + idx * 10, 320);
+      else tl.popCircle(dot, st_.r, 420 + (idx - 42) * 35, 380);
+
+      // Callout inside labelLayer (pointer-events="none"), linked to same data-key/kind so focus highlights both!
+      const co = CALLOUTS[pt.id];
+      if (co) {
+        const cg = s('g', { class: 'series', 'data-key': pt.id, 'data-kind': pt.kind, 'pointer-events': 'none' }, labelLayer);
+        const lx = xOf(co.bx), ly = yOf(co.by);
+        const edgeX = co.anchor === 'end' ? lx + 5 : lx - 5;
+        // Clean straight leader stopping outside dot edge; vertical drop above N-gram avoids any right-edge stub.
+        const dPath = pt.id === 'ngram_canon_attnres'
+          ? `M${px.toFixed(1)},${(py + st_.r + 2).toFixed(1)} L${px.toFixed(1)},${(ly - 13).toFixed(1)}`
+          : `M${px.toFixed(1)},${py.toFixed(1)} L${edgeX.toFixed(1)},${(ly - 3).toFixed(1)}`;
+        s('path', { d: dPath, fill: 'none', stroke: co.col, 'stroke-width': 1, opacity: 0.68 }, cg);
+        const mainLbl = st(cg, lx, ly, co.label(pt), Object.assign({
+          fill: co.col, 'font-size': narrow ? 10.2 : 11.3, 'font-weight': co.bold ? 650 : 500, 'text-anchor': co.anchor,
+        }, haloAttrs(C, 3.4)));
+        const maxRoom = co.anchor === 'end' ? lx - m.l - 4 : W - m.r - lx - 4;
+        fit(mainLbl, maxRoom);
+        if (co.sub) {
+          const subLbl = st(cg, lx, ly + 13.5, co.sub, Object.assign({
+            fill: C.muted, 'font-size': narrow ? 9.4 : 10, 'text-anchor': co.anchor,
+          }, haloAttrs(C, 3)));
+          fit(subLbl, maxRoom);
+        }
+        tl.fade(cg, 680, 420);
+      }
+    });
+
+    // Dedicated topmost hit layer: guarantees zero interception by leaders/labels.
+    // For the 2.6px-close pair (AttnRes-Canon vs Gated AttnRes-Canon), split hit disks cleanly along their perpendicular bisector
+    // so BOTH exact centers are directly hoverable without distorting visual data coordinates.
+    const pairA = coords.attnres_full_canon_abcd, pairB = coords.canon_depth_lab;
+    const halfDiskPath = (cx, cy, ox, oy, R) => {
+      const ang = Math.atan2(cy - oy, cx - ox); // vector from other -> self
+      const a1 = ang - Math.PI / 2, a2 = ang + Math.PI / 2;
+      const mx = (cx + ox) / 2, my = (cy + oy) / 2;
+      const x1 = mx + R * Math.cos(a1), y1 = my + R * Math.sin(a1);
+      const x2 = mx + R * Math.cos(a2), y2 = my + R * Math.sin(a2);
+      return `M${x1.toFixed(2)},${y1.toFixed(2)} A${R},${R} 0 0,1 ${x2.toFixed(2)},${y2.toFixed(2)} Z`;
+    };
+
+    ordered.forEach((pt) => {
+      const { px, py, st: st_ } = coords[pt.id];
+      let hit;
+      if (pairA && pairB && (pt.id === 'attnres_full_canon_abcd' || pt.id === 'canon_depth_lab')) {
+        const other = pt.id === 'attnres_full_canon_abcd' ? pairB : pairA;
+        hit = s('path', {
+          class: 'hit', 'data-id': pt.id,
+          d: halfDiskPath(px, py, other.px, other.py, 10), fill: 'transparent',
+        }, hitLayer);
+      } else {
+        hit = s('circle', {
+          class: 'hit', 'data-id': pt.id,
+          cx: px, cy: py, r: pt.kind === 'other' ? 7 : 10, fill: 'transparent',
+        }, hitLayer);
+      }
+      hoverMark(svg, hit, pt.id, () => {
+        const rows = [
+          { label: T.tipCore, value: pt.core.toFixed(2), color: st_.fill },
+          { label: T.tipBpb, value: pt.val.toFixed(4) },
+        ];
+        if (pt.core40k !== null && pt.core40k !== undefined) rows.push({ label: T.tipCore40k, value: pt.core40k.toFixed(2) });
+        if (pt.arenaStatus) rows.push({ label: T.tipStatus, value: pt.arenaStatus });
+        return { title: pt.name, rows };
+      });
+    });
+
+    const legEl = legend([
+      [T.scatLeg[0], C.s1, 'dot', 'v2_ranked'],
+      [T.scatLeg[1], C.s4, 'dot', 'v2_arena_only'],
+      [T.scatLeg[2], C.s3, 'dot', 'v1_winner'],
+      [T.scatLeg[3], C.s2, 'dot', 'ref'],
+      [T.scatLeg[4], C.other, 'dot', 'other'],
+    ]);
+    bindLegendHover(legEl, svg);
+    host.appendChild(legEl);
   }
 
   // =========================================================================
@@ -767,166 +1145,238 @@
     const C = palette();
     const stacked = ctx.W < 680;
     const panels = h('div', { class: 'panels' });
-    if (!stacked) panels.style.gridTemplateColumns = 'minmax(0, 1.05fr) minmax(0, 1fr)';
+    if (!stacked) panels.style.gridTemplateColumns = 'minmax(0, 1fr) minmax(0, 1fr)';
     host.appendChild(panels);
-    const pW = stacked ? Math.max(ctx.W, 300) : Math.floor((ctx.W - 22) / 2);
-    const H = stacked ? 260 : 284;
+    const [pWA, pWB] = stacked ? [Math.max(ctx.W, 300), Math.max(ctx.W, 300)] : panelWidths(ctx.W, 1, 1, 22);
+    const H = stacked ? 268 : 292;
 
     const baseVal = new Map(D.curves.attnres_full_canon_abcd.val);
     const seriesA = [
-      { id: 'hydra', name: 'Hydra', col: C.s1, w: 2.5 },
-      { id: 'ngram_canon_attnres', name: 'N-gram AttnRes-Canon', col: C.s4, w: 2.3 },
-      { id: 'canon_depth_lab', name: 'Gated AttnRes-Canon', col: C.s5, w: 2.0 },
+      { id: 'hydra', name: 'Hydra', col: C.s1, w: 2.4 },
+      { id: 'ngram_canon_attnres', name: 'N-gram AttnRes-Canon', col: C.s4, w: 2.2 },
+      { id: 'canon_depth_lab', name: 'Gated AttnRes-Canon', col: C.s5, w: 1.9 },
       { id: 'msar', name: 'MSAR', col: C.s2, w: 1.7, dash: '4 3' },
     ];
     const seriesB = [
-      { id: 'hydra', name: 'Hydra', col: C.s1, w: 2.5 },
+      { id: 'hydra', name: 'Hydra', col: C.s1, w: 2.4 },
       { id: 'msar', name: 'MSAR', col: C.s2, w: 1.8, dash: '4 3' },
       { id: 'attnres_full_canon_abcd', name: 'AttnRes-Canon (v1)', col: C.s3, w: 2.0 },
-      { id: 'canon_depth_lab', name: 'Gated AttnRes-Canon', col: C.s5, w: 2.1 },
-      { id: 'ngram_canon_attnres', name: 'N-gram AttnRes-Canon', col: C.s4, w: 2.2 },
+      { id: 'canon_depth_lab', name: 'Gated AttnRes-Canon', col: C.s5, w: 2.0 },
+      { id: 'ngram_canon_attnres', name: 'N-gram AttnRes-Canon', col: C.s4, w: 2.1 },
     ];
 
     // Panel A: Val BPB - AttnRes-Canon
     const boxA = h('div', { class: 'panel' }, [h('div', { class: 'fig-title', text: T.trajA })]);
     panels.appendChild(boxA);
-    const svgA = svgRoot(pW, H, T.trajA);
+    const svgA = svgRoot(pWA, H, T.trajA);
     boxA.appendChild(svgA);
     const tlA = ctx.timeline(svgA, 'trajA');
 
-    const mA = { l: 54, r: 16, t: 24, b: 38 };
-    const xA = linear(0, 46875, mA.l, pW - mA.r);
-    const yA = linear(-0.010, 0.006, H - mA.b, mA.t);
+    // Panel B container created upfront so linked hover works seamlessly between A & B
+    const boxB = h('div', { class: 'panel' }, [h('div', { class: 'fig-title', text: T.trajB })]);
+    panels.appendChild(boxB);
+    const svgB = svgRoot(pWB, H, T.trajB);
+    boxB.appendChild(svgB);
+    const tlB = ctx.timeline(svgB, 'trajB');
+    const bothSvgs = [svgA, svgB];
 
-    // LR decay shaded band
+    // ---- Build Panel A ----
+    const mA = { l: 50, r: 16, t: 24, b: 38 };
+    const areaA = { left: mA.l, right: pWA - mA.r, top: mA.t, bottom: H - mA.b };
+    const xA = linear(0, 46875, areaA.left, areaA.right);
+    const yA = linear(-0.010, 0.0075, areaA.bottom, areaA.top + 16);
+
+    const defsA = s('defs', {}, svgA);
+    const clipA = s('clipPath', { id: 'traj-a-clip' }, defsA);
+    s('rect', { x: areaA.left, y: areaA.top + 15, width: areaA.right - areaA.left, height: areaA.bottom - areaA.top - 15 }, clipA);
+
     const dx16 = xA(16406);
-    s('rect', { x: dx16, y: mA.t, width: pW - mA.r - dx16, height: H - mA.b - mA.t, fill: C.purpleSoft, opacity: 0.7 }, svgA);
-    st(svgA, (dx16 + pW - mA.r) / 2, mA.t + 12, T.trajLrDecay, { fill: C.purple, 'font-size': 10, 'text-anchor': 'middle' });
-    st(svgA, (mA.l + dx16) / 2, mA.t + 12, T.trajLrFlat, { fill: C.muted, 'font-size': 10, 'text-anchor': 'middle' });
+    s('rect', { x: dx16, y: areaA.top, width: areaA.right - dx16, height: areaA.bottom - areaA.top, fill: C.purpleSoft, opacity: 0.68 }, svgA);
+    const flatLbl = st(svgA, (areaA.left + dx16) / 2, areaA.top + 12, T.trajLrFlat, { fill: C.muted, 'font-size': 9.8, 'text-anchor': 'middle' });
+    fit(flatLbl, dx16 - areaA.left - 8);
+    const decLblA = st(svgA, (dx16 + areaA.right) / 2, areaA.top + 12, T.trajLrDecay, { fill: C.purple, 'font-size': 9.8, 'text-anchor': 'middle' });
+    fit(decLblA, areaA.right - dx16 - 8);
 
     [-0.008, -0.004, 0, 0.004].forEach((v) => {
       const gy = yA(v);
-      s('line', { x1: mA.l, y1: gy, x2: pW - mA.r, y2: gy, stroke: v === 0 ? C.axis : C.grid, 'stroke-width': v === 0 ? 1.4 : 1, 'stroke-dasharray': v === 0 ? '4 3' : '' }, svgA);
-      st(svgA, mA.l - 7, gy + 4, v === 0 ? '0' : signed(v, 3), { fill: C.muted, 'font-size': 10.5, 'text-anchor': 'end' });
+      s('line', {
+        x1: areaA.left, y1: gy, x2: areaA.right, y2: gy,
+        stroke: v === 0 ? C.neutral : C.grid, 'stroke-width': v === 0 ? 1.3 : 1, 'stroke-dasharray': v === 0 ? '4 3' : '',
+      }, svgA);
+      st(svgA, areaA.left - 7, gy + 4, v === 0 ? '0' : signed(v, 3), { fill: v === 0 ? C.ink : C.muted, 'font-size': 10.5, 'text-anchor': 'end', 'font-weight': v === 0 ? 600 : 400 });
     });
+    const zeroLbl = st(svgA, areaA.right - 3, yA(0) + 12, T.trajZero, Object.assign({ fill: C.muted, 'font-size': 9.6, 'text-anchor': 'end' }, haloAttrs(C, 2.8)));
+    fit(zeroLbl, areaA.right - dx16 - 10);
+
+    s('line', { x1: areaA.left, y1: areaA.bottom, x2: areaA.right, y2: areaA.bottom, stroke: C.axis }, svgA);
     [0, 10000, 20000, 30000, 40000, 46875].forEach((u) => {
       const gx = xA(u);
-      st(svgA, gx, H - mA.b + 15, u === 46875 ? '47K' : u === 0 ? '0' : `${u / 1000}K`, { fill: C.muted, 'font-size': 10.5, 'text-anchor': 'middle' });
+      s('line', { x1: gx, y1: areaA.bottom, x2: gx, y2: areaA.bottom + 4, stroke: C.axis }, svgA);
+      st(svgA, gx, areaA.bottom + 16, u === 46875 ? '47K' : u === 0 ? '0' : `${u / 1000}K`, {
+        fill: C.muted, 'font-size': 10.4, 'text-anchor': u === 46875 ? 'end' : 'middle',
+      });
     });
-    st(svgA, (mA.l + pW - mA.r) / 2, H - 5, T.trajX, { fill: C.muted, 'font-size': 11, 'text-anchor': 'middle' });
+    st(svgA, (areaA.left + areaA.right) / 2, H - 5, T.trajX, { fill: C.muted, 'font-size': 10.8, 'text-anchor': 'middle' });
 
-    const pathsA = [];
-    seriesA.forEach((ser) => {
+    const curvesLayerA = s('g', { 'clip-path': 'url(#traj-a-clip)' }, svgA);
+    const drawnA = [];
+    const valMaps = {};
+    [...seriesA].reverse().forEach((ser) => {
+      valMaps[ser.id] = new Map(D.curves[ser.id].val);
       const pts = D.curves[ser.id].val
         .filter(([st_]) => st_ >= 500 && baseVal.has(st_))
-        .map(([st_, v]) => [xA(st_), yA(v - baseVal.get(st_))]);
-      const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');
+        .map(([st_, v]) => ({ step: st_, d: v - baseVal.get(st_), px: xA(st_), py: yA(v - baseVal.get(st_)) }));
+      const g = s('g', { class: 'series', 'data-key': ser.id }, curvesLayerA);
       const path = s('path', {
-        d, fill: 'none', stroke: ser.col, 'stroke-width': ser.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-        'stroke-dasharray': ser.dash || '', class: 'series',
-      }, svgA);
-      if (!ser.dash) pathsA.push(path);
+        d: fullPath(pts), fill: 'none', stroke: ser.col, 'stroke-width': ser.w,
+        'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': ser.dash || '',
+      }, g);
       const last = pts[pts.length - 1];
-      s('circle', { cx: last[0], cy: last[1], r: 3.3, fill: ser.col }, svgA);
+      const dotG = s('g', { class: 'series', 'data-key': ser.id }, svgA);
+      const dot = s('circle', { cx: last.px, cy: last.py, r: 3.6, fill: ser.col, stroke: C.surface, 'stroke-width': 1.6 }, dotG);
+      drawnA.push({ pts, path, dot });
     });
-    tlA.draw(pathsA, 80, 760);
 
-    // Callout for N-gram lead shrinking
-    const ng2k = baseVal.get(2000);
-    const ngVal2k = new Map(D.curves.ngram_canon_attnres.val).get(2000);
-    st(svgA, xA(4500), yA(ngVal2k - ng2k) + 18, T.trajShrink, { fill: C.s4, 'font-size': 10.2, 'font-weight': 600 });
+    // Animated sweep playhead on Panel A
+    const headA = s('g', { opacity: 0, 'pointer-events': 'none' }, svgA);
+    const ruleA = s('line', { y1: areaA.top, y2: areaA.bottom, stroke: C.muted, 'stroke-width': 1 }, headA);
+    const tagA = st(headA, areaA.left, areaA.top - 6, '', { fill: C.soft, 'font-size': 10, 'text-anchor': 'middle' });
+    tlA.tween(120, 1450, (t) => {
+      const cut = areaA.left + t * (areaA.right - areaA.left);
+      for (const item of drawnA) {
+        item.path.setAttribute('d', pathUpTo(item.pts, cut));
+        item.dot.setAttribute('opacity', t >= 0.99 ? 1 : 0);
+      }
+      ruleA.setAttribute('x1', cut); ruleA.setAttribute('x2', cut);
+      const stp = Math.min(46875, Math.round((t * 46875) / 500) * 500);
+      tagA.setAttribute('x', clamp(cut, areaA.left + 36, areaA.right - 36));
+      tagA.textContent = T.stepAt(n(stp));
+      headA.setAttribute('opacity', t > 0 && t < 1 ? 1 : 0);
+    }, (t) => t);
 
-    // Hover scrubber on Panel A
+    const ng2k = baseVal.get(2000), ngVal2k = valMaps.ngram_canon_attnres.get(2000);
+    const shrinkLbl = st(svgA, xA(4500), yA(ngVal2k - ng2k) + 18, T.trajShrink, Object.assign({
+      fill: C.s4, 'font-size': 10.2, 'font-weight': 650,
+    }, haloAttrs(C, 2.8)));
+    tlA.fade(shrinkLbl, 1520, 380);
+
     const stepsA = D.curves.hydra.val.map((p) => p[0]).filter((u) => u >= 500 && baseVal.has(u));
-    const vlineA = s('line', { x1: 0, y1: mA.t, x2: 0, y2: H - mA.b, stroke: C.axis, 'stroke-dasharray': '2 2', opacity: 0 }, svgA);
-    const hitA = s('rect', { x: mA.l, y: mA.t, width: pW - mA.l - mA.r, height: H - mA.t - mA.b, fill: 'transparent', class: 'hit' }, svgA);
-    hitA.addEventListener('mousemove', (ev) => {
-      const box = svgA.getBoundingClientRect();
-      const sx = (ev.clientX - box.left) * (pW / box.width);
-      const approx = ((sx - mA.l) / (pW - mA.l - mA.r)) * 46875;
-      let best = stepsA[0], bestD = Infinity;
-      for (const u of stepsA) if (Math.abs(u - approx) < bestD) { best = u; bestD = Math.abs(u - approx); }
-      vlineA.setAttribute('x1', xA(best)); vlineA.setAttribute('x2', xA(best)); vlineA.setAttribute('opacity', 1);
-      const bv = baseVal.get(best);
+    crosshair(svgA, areaA, stepsA, xA, (step) => {
+      const bv = baseVal.get(step);
       const rows = seriesA.map((ser) => {
-        const m = new Map(D.curves[ser.id].val);
-        const diff = m.has(best) ? m.get(best) - bv : null;
-        return { label: ser.name, value: diff === null ? '—' : signed(diff, 4), color: ser.col };
-      });
-      showTip(ev, { title: T.stepAt(n(best)), rows });
-    });
-    hitA.addEventListener('mouseleave', () => { vlineA.setAttribute('opacity', 0); hideTip(); });
+        const m_ = valMaps[ser.id];
+        const diff = m_.has(step) ? m_.get(step) - bv : undefined;
+        return {
+          key: ser.id, label: ser.name, color: ser.col,
+          value: diff === undefined ? '—' : signed(diff, 4),
+          py: diff === undefined ? undefined : yA(clamp(diff, -0.010, 0.0075)),
+          sortV: diff === undefined ? 99 : diff,
+        };
+      }).sort((a, b) => a.sortV - b.sortV);
+      return { title: T.stepAt(n(step)), rows };
+    }, pWA, bothSvgs);
 
-    // Panel B: CORE-22 over 6 checkpoints
-    const boxB = h('div', { class: 'panel' }, [h('div', { class: 'fig-title', text: T.trajB })]);
-    panels.appendChild(boxB);
-    const svgB = svgRoot(pW, H, T.trajB);
-    boxB.appendChild(svgB);
-    const tlB = ctx.timeline(svgB, 'trajB');
-
-    const mB = { l: 42, r: 38, t: 24, b: 38 };
-    const xB = linear(8000, 46875, mB.l, pW - mB.r);
-    const yB = linear(21.5, 38.2, H - mB.b, mB.t);
+    // ---- Build Panel B ----
+    const mB = { l: 40, r: 44, t: 24, b: 38 };
+    const areaB = { left: mB.l, right: pWB - mB.r, top: mB.t, bottom: H - mB.b };
+    const xB = linear(8000, 46875, areaB.left, areaB.right);
+    const yB = linear(21.5, 38.4, areaB.bottom, areaB.top);
 
     const dxB = xB(16406);
-    s('rect', { x: dxB, y: mB.t, width: pW - mB.r - dxB, height: H - mB.b - mB.t, fill: C.purpleSoft, opacity: 0.7 }, svgB);
+    s('rect', { x: dxB, y: areaB.top, width: areaB.right - dxB, height: areaB.bottom - areaB.top, fill: C.purpleSoft, opacity: 0.68 }, svgB);
+    const decLblB = st(svgB, (dxB + areaB.right) / 2, areaB.top + 12, T.trajLrDecayShort, { fill: C.purple, 'font-size': 9.8, 'text-anchor': 'middle' });
+    fit(decLblB, areaB.right - dxB - 8);
+
     [24, 28, 32, 36].forEach((v) => {
       const gy = yB(v);
-      s('line', { x1: mB.l, y1: gy, x2: pW - mB.r, y2: gy, stroke: C.grid }, svgB);
-      st(svgB, mB.l - 7, gy + 4, String(v), { fill: C.muted, 'font-size': 10.5, 'text-anchor': 'end' });
+      s('line', { x1: areaB.left, y1: gy, x2: areaB.right, y2: gy, stroke: C.grid }, svgB);
+      st(svgB, areaB.left - 7, gy + 4, String(v), { fill: C.muted, 'font-size': 10.5, 'text-anchor': 'end' });
     });
-    [8000, 16000, 24000, 32000, 40000, 46875].forEach((u) => {
-      const gx = xB(u);
-      s('line', { x1: gx, y1: mB.t, x2: gx, y2: H - mB.b, stroke: C.grid, opacity: 0.55 }, svgB);
-      st(svgB, gx, H - mB.b + 15, u === 46875 ? '47K' : `${u / 1000}K`, { fill: C.muted, 'font-size': 10.5, 'text-anchor': 'middle' });
-    });
-    st(svgB, (mB.l + pW - mB.r) / 2, H - 5, T.trajX, { fill: C.muted, 'font-size': 11, 'text-anchor': 'middle' });
-
-    const pathsB = [];
-    seriesB.forEach((ser) => {
-      const pts = D.curves[ser.id].core.map(([u, v]) => [xB(u), yB(v)]);
-      const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');
-      const path = s('path', {
-        d, fill: 'none', stroke: ser.col, 'stroke-width': ser.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-        'stroke-dasharray': ser.dash || '', class: 'series',
-      }, svgB);
-      if (!ser.dash) pathsB.push(path);
-      pts.forEach(([px, py]) => s('circle', { cx: px, cy: py, r: 2.8, fill: ser.col }, svgB));
-    });
-    tlB.draw(pathsB, 140, 760);
-
-    // Highlight Gated's 40K spike & Hydra's end
-    const gx40 = xB(40000), gy40 = yB(35.06);
-    s('circle', { cx: gx40, cy: gy40, r: 5.2, fill: 'none', stroke: C.s5, 'stroke-width': 1.6 }, svgB);
-    st(svgB, gx40 - 8, gy40 - 10, T.trajPeak40k, { fill: C.s5, 'font-size': 10, 'font-weight': 650, 'text-anchor': 'end' });
-    st(svgB, pW - mB.r + 5, yB(37.04) + 3, T.trajEndHydra, { fill: C.s1, 'font-size': 10.5, 'font-weight': 700 });
-    st(svgB, pW - mB.r + 5, yB(35.51) + 5, T.trajEndNgram, { fill: C.s4, 'font-size': 10.5, 'font-weight': 650 });
-
+    s('line', { x1: areaB.left, y1: areaB.bottom, x2: areaB.right, y2: areaB.bottom, stroke: C.axis }, svgB);
     const coreSteps = [8000, 16000, 24000, 32000, 40000, 46875];
-    const vlineB = s('line', { x1: 0, y1: mB.t, x2: 0, y2: H - mB.b, stroke: C.axis, 'stroke-dasharray': '2 2', opacity: 0 }, svgB);
-    const hitB = s('rect', { x: mB.l, y: mB.t, width: pW - mB.l - mB.r, height: H - mB.t - mB.b, fill: 'transparent', class: 'hit' }, svgB);
-    hitB.addEventListener('mousemove', (ev) => {
-      const box = svgB.getBoundingClientRect();
-      const sx = (ev.clientX - box.left) * (pW / box.width);
-      const approx = 8000 + ((sx - mB.l) / (pW - mB.l - mB.r)) * (46875 - 8000);
-      let best = coreSteps[0], bestD = Infinity;
-      for (const u of coreSteps) if (Math.abs(u - approx) < bestD) { best = u; bestD = Math.abs(u - approx); }
-      vlineB.setAttribute('x1', xB(best)); vlineB.setAttribute('x2', xB(best)); vlineB.setAttribute('opacity', 1);
-      const rows = seriesB.map((ser) => {
-        const m = new Map(D.curves[ser.id].core);
-        return { label: ser.name, value: m.has(best) ? m.get(best).toFixed(2) : '—', color: ser.col };
-      });
-      showTip(ev, { title: T.stepAt(n(best)), rows });
+    coreSteps.forEach((u) => {
+      const gx = xB(u);
+      s('line', { x1: gx, y1: areaB.top, x2: gx, y2: areaB.bottom, stroke: C.grid, opacity: 0.55 }, svgB);
+      s('line', { x1: gx, y1: areaB.bottom, x2: gx, y2: areaB.bottom + 4, stroke: C.axis }, svgB);
+      st(svgB, gx, areaB.bottom + 16, u === 46875 ? '47K' : `${u / 1000}K`, { fill: C.muted, 'font-size': 10.4, 'text-anchor': 'middle' });
     });
-    hitB.addEventListener('mouseleave', () => { vlineB.setAttribute('opacity', 0); hideTip(); });
+    st(svgB, (areaB.left + areaB.right) / 2, H - 5, T.trajX, { fill: C.muted, 'font-size': 10.8, 'text-anchor': 'middle' });
 
-    host.appendChild(legend([
-      ['Hydra', C.s1],
-      ['N-gram AttnRes-Canon', C.s4],
-      ['Gated AttnRes-Canon', C.s5],
-      ['AttnRes-Canon (v1)', C.s3],
-      ['MSAR', C.s2, 'dash'],
-    ]));
+    const drawnB = [];
+    const coreMaps = {};
+    [...seriesB].reverse().forEach((ser) => {
+      coreMaps[ser.id] = new Map(D.curves[ser.id].core);
+      const pts = D.curves[ser.id].core.map(([u, v]) => ({ step: u, v, px: xB(u), py: yB(v) }));
+      const g = s('g', { class: 'series', 'data-key': ser.id }, svgB);
+      const path = s('path', {
+        d: fullPath(pts), fill: 'none', stroke: ser.col, 'stroke-width': ser.w,
+        'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': ser.dash || '',
+      }, g);
+      const dots = pts.map((p) => ({
+        p,
+        node: s('circle', { cx: p.px, cy: p.py, r: 3.1, fill: ser.col, stroke: C.surface, 'stroke-width': 1.4 }, g),
+      }));
+      drawnB.push({ ser, pts, path, dots });
+    });
+
+    const headB = s('g', { opacity: 0, 'pointer-events': 'none' }, svgB);
+    const ruleB = s('line', { y1: areaB.top, y2: areaB.bottom, stroke: C.muted, 'stroke-width': 1 }, headB);
+    tlB.tween(180, 1450, (t) => {
+      const cut = areaB.left + t * (areaB.right - areaB.left);
+      for (const item of drawnB) {
+        item.path.setAttribute('d', pathUpTo(item.pts, cut));
+        item.dots.forEach(({ p, node }) => node.setAttribute('opacity', p.px <= cut + 0.8 ? 1 : 0));
+      }
+      ruleB.setAttribute('x1', cut); ruleB.setAttribute('x2', cut);
+      headB.setAttribute('opacity', t > 0 && t < 1 ? 1 : 0);
+    }, (t) => t);
+
+    // Annotations revealed cleanly after sweep finishes
+    const notesB = s('g', { 'pointer-events': 'none' }, svgB);
+    const gx40 = xB(40000), gy40 = yB(35.06);
+    s('circle', { cx: gx40, cy: gy40, r: 5.5, fill: 'none', stroke: C.s5, 'stroke-width': 1.6 }, notesB);
+    const spikeLbl = st(notesB, gx40 - 9, gy40 - 9, T.trajPeak40k, Object.assign({
+      fill: C.s5, 'font-size': 10, 'font-weight': 650, 'text-anchor': 'end',
+    }, haloAttrs(C, 2.8)));
+    fit(spikeLbl, gx40 - areaB.left - 12);
+
+    // Collision-avoided right-edge final CORE values for Hydra, AttnRes-Canon, N-gram
+    const endVals = [
+      { id: 'hydra', v: 37.04, col: C.s1, bold: true },
+      { id: 'attnres_full_canon_abcd', v: 35.99, col: C.s3, bold: false },
+      { id: 'ngram_canon_attnres', v: 35.51, col: C.s4, bold: true },
+    ].map((e) => Object.assign({}, e, { y: yB(e.v), ly: yB(e.v) }));
+    endVals.sort((a, b) => a.y - b.y);
+    endVals.forEach((e, i) => { if (i) e.ly = Math.max(e.ly, endVals[i - 1].ly + 15.5); });
+    endVals.forEach((e) => {
+      st(notesB, areaB.right + 6, e.ly + 3.5, e.v.toFixed(2), {
+        fill: e.col, 'font-size': 10.4, 'font-weight': e.bold ? 700 : 500,
+      });
+    });
+    tlB.fade(notesB, 1580, 380);
+
+    crosshair(svgB, areaB, coreSteps, xB, (step) => {
+      const rows = seriesB.map((ser) => {
+        const v = coreMaps[ser.id].get(step);
+        return {
+          key: ser.id, label: ser.name, color: ser.col,
+          value: v === undefined ? '—' : v.toFixed(2),
+          py: v === undefined ? undefined : yB(v),
+          sortV: v === undefined ? -99 : -v,
+        };
+      }).sort((a, b) => a.sortV - b.sortV);
+      return { title: T.stepAt(n(step)), rows };
+    }, pWB, bothSvgs);
+
+    const legEl = legend([
+      ['Hydra', C.s1, '', 'hydra'],
+      ['N-gram AttnRes-Canon', C.s4, '', 'ngram_canon_attnres'],
+      ['Gated AttnRes-Canon', C.s5, '', 'canon_depth_lab'],
+      ['AttnRes-Canon (v1)', C.s3, '', 'attnres_full_canon_abcd'],
+      ['MSAR', C.s2, 'dash', 'msar'],
+    ]);
+    bindLegendHover(legEl, bothSvgs);
+    host.appendChild(legEl);
   }
 
   // =========================================================================
@@ -936,97 +1386,170 @@
     const C = palette();
     const stacked = ctx.W < 680;
     const panels = h('div', { class: 'panels' });
-    if (!stacked) panels.style.gridTemplateColumns = 'minmax(0, 1.15fr) minmax(0, 1fr)';
+    if (!stacked) panels.style.gridTemplateColumns = 'minmax(0, 1.08fr) minmax(0, 1fr)';
     host.appendChild(panels);
-    const pW = stacked ? Math.max(ctx.W, 300) : Math.floor((ctx.W - 22) / 2);
+    const [pWA, pWB] = stacked ? [Math.max(ctx.W, 300), Math.max(ctx.W, 300)] : panelWidths(ctx.W, 1.08, 1.0, 22);
+
+    const orderIds = ['mini04000', '04000-ema', '04000-fork10', '04000-raw', '04000-trend1-raw', '04000-trend1-ema'];
+    const byId = Object.fromEntries(D.indicators.confirmed4k.map((r) => [r.id, r]));
+    const rows = orderIds.map((id) => byId[id]).filter(Boolean);
+
+    const rowH = 40, topA = 12, botA = 28;
+    const H = topA + rows.length * rowH + botA; // 280px shared by both panels
 
     // Panel A: 4K indicators paired horizontal bars
-    const rows = [
-      ...D.indicators.confirmed4k.filter((r) => r.id === 'mini04000'),
-      ...D.indicators.confirmed4k.filter((r) => r.id === '04000-ema'),
-      ...D.indicators.confirmed4k.filter((r) => r.id === '04000-fork10'),
-      ...D.indicators.confirmed4k.filter((r) => r.id === '04000-raw'),
-      ...D.indicators.confirmed4k.filter((r) => r.id === '04000-trend1-raw'),
-      ...D.indicators.confirmed4k.filter((r) => r.id === '04000-trend1-ema'),
-    ];
-    const rowH = 38, topA = 14, botA = 28;
-    const HA = topA + rows.length * rowH + botA;
     const boxA = h('div', { class: 'panel' }, [h('div', { class: 'fig-title', text: T.indA })]);
     panels.appendChild(boxA);
-    const svgA = svgRoot(pW, HA, T.indA);
+    const svgA = svgRoot(pWA, H, T.indA);
     boxA.appendChild(svgA);
     const tlA = ctx.timeline(svgA, 'indA');
 
-    const padL = stacked ? 104 : 112, padR = 46;
-    const xA = linear(0, 100, padL, pW - padR);
+    const padL = stacked ? 100 : 108, padR = 46;
+    const xA = linear(0, 100, padL, pWA - padR);
     [0, 25, 50, 75, 100].forEach((p) => {
-      s('line', { x1: xA(p), y1: topA, x2: xA(p), y2: HA - botA, stroke: C.grid }, svgA);
-      st(svgA, xA(p), HA - 8, `${p}%`, { fill: C.muted, 'font-size': 10.5, 'text-anchor': 'middle' });
+      s('line', { x1: xA(p), y1: topA, x2: xA(p), y2: H - botA, stroke: C.grid }, svgA);
+      st(svgA, xA(p), H - 8, `${p}%`, { fill: C.muted, 'font-size': 10.4, 'text-anchor': 'middle' });
     });
 
     rows.forEach((r, i) => {
       const y0 = topA + i * rowH;
       const win = r.id === '04000-trend1-ema';
-      if (win) s('rect', { x: 2, y: y0 + 1, width: pW - 4, height: rowH - 4, rx: 7, fill: C.blueSoft }, svgA);
-      st(svgA, padL - 8, y0 + 17, T.indLabels[r.id], { fill: win ? C.s1 : C.ink, 'font-size': 11, 'font-weight': win ? 700 : 500, 'text-anchor': 'end' });
-      st(svgA, padL - 8, y0 + 30, T.indTau(r.tau.toFixed(2)), { fill: win ? C.blue : C.muted, 'font-size': 9.8, 'text-anchor': 'end' });
+      const g = s('g', { class: 'series', 'data-key': r.id }, svgA);
+      if (win) s('rect', { x: 2, y: y0 + 1, width: pWA - 4, height: rowH - 4, rx: 7, fill: C.blueSoft, stroke: C.blueLine, 'stroke-width': 0.9 }, g);
 
-      // Close-pair bar
+      const nameN = st(g, padL - 8, y0 + 17, T.indLabels[r.id], {
+        fill: win ? C.s1 : C.ink, 'font-size': 11, 'font-weight': win ? 700 : 500, 'text-anchor': 'end',
+      });
+      fit(nameN, padL - 12);
+      st(g, padL - 8, y0 + 31, T.indTau(r.tau.toFixed(2)), {
+        fill: win ? C.blue : C.muted, 'font-size': 9.8, 'text-anchor': 'end',
+      });
+
+      // Unified color encoding matching legend: C.s1 (close-pair) and C.s4 (cov@90%), full saturation on winner
       const w1 = Math.max(2, xA(r.closePct) - padL);
-      const b1 = s('rect', { x: padL, y: y0 + 6, width: w1, height: 11, rx: 3, fill: win ? C.s1 : C.s3 }, svgA);
-      // cov@90% bar
+      const b1 = s('rect', { x: padL, y: y0 + 6, width: w1, height: 11, rx: 3, fill: C.s1, 'fill-opacity': win ? 1 : 0.58 }, g);
       const w2 = Math.max(2, xA(r.cov90Pct) - padL);
-      const b2 = s('rect', { x: padL, y: y0 + 20, width: w2, height: 10, rx: 3, fill: win ? C.s4 : C.s2, opacity: win ? 1 : 0.78 }, svgA);
-      tlA.growX([b1, b2], i * 75, 480);
+      const b2 = s('rect', { x: padL, y: y0 + 21, width: w2, height: 10, rx: 3, fill: C.s4, 'fill-opacity': win ? 1 : 0.48 }, g);
 
-      st(svgA, padL + w1 + 5, y0 + 15, `${r.closePct.toFixed(1)}%`, { fill: win ? C.s1 : C.soft, 'font-size': 10.2, 'font-weight': win ? 700 : 500 });
-      st(svgA, padL + w2 + 5, y0 + 29, `${r.cov90Pct.toFixed(0)}%`, { fill: win ? C.s4 : C.muted, 'font-size': 9.8, 'font-weight': win ? 650 : 400 });
+      const v1 = st(g, padL + w1 + 5, y0 + 15, `${r.closePct.toFixed(1)}%`, { fill: win ? C.s1 : C.soft, 'font-size': 10.2, 'font-weight': win ? 700 : 500 });
+      const v2 = st(g, padL + w2 + 5, y0 + 30, `${r.cov90Pct.toFixed(0)}%`, { fill: win ? C.s4 : C.muted, 'font-size': 9.8, 'font-weight': win ? 650 : 400 });
+
+      tlA.growWidth(b1, w1, i * 75, 480);
+      tlA.growWidth(b2, w2, 40 + i * 75, 480);
+      tlA.fade([v1, v2], 240 + i * 75, 320);
+
+      const hit = s('rect', { class: 'hit', x: 0, y: y0, width: pWA, height: rowH - 2, fill: 'transparent' }, g);
+      hoverMark(svgA, hit, r.id, () => ({
+        title: T.indLabels[r.id],
+        rows: [
+          { label: T.indTip.close, value: `${r.closeOk}/${r.closeN} (${r.closePct.toFixed(1)}%)`, color: C.s1 },
+          { label: T.indTip.cov90, value: `${r.cov90Pct.toFixed(0)}%`, color: C.s4 },
+          { label: T.indTip.all, value: `${r.allPct.toFixed(1)}%` },
+          { label: T.indTip.tau, value: r.tau.toFixed(2) },
+          { label: T.indTip.r2, value: `${r.slope.toFixed(2)} / ${r.r2.toFixed(2)}` },
+          { label: T.indTip.sd, value: r.rerunSd === null ? '—' : r.rerunSd.toFixed(5) },
+        ],
+      }));
     });
 
     // Panel B: Session gaps vs 5-seed tie bands
-    const HB = HA;
     const boxB = h('div', { class: 'panel' }, [h('div', { class: 'fig-title', text: T.indB })]);
     panels.appendChild(boxB);
-    const svgB = svgRoot(pW, HB, T.indB);
+    const svgB = svgRoot(pWB, H, T.indB);
     boxB.appendChild(svgB);
     const tlB = ctx.timeline(svgB, 'indB');
 
-    const mB = { l: 16, r: 16, t: 22, b: 42 };
-    const xB = linear(0, 0.0022, mB.l, pW - mB.r);
+    const mB = { l: 14, r: 16, t: 12, b: 44 };
+    const xB = linear(0, 0.0022, mB.l, pWB - mB.r);
+    const bandTop = mB.t + 2, bandBot = H - mB.b;
+    const bandH = bandBot - bandTop;
 
-    // Three nested tie bands
-    const bandTop = mB.t + 6, bandH = HB - mB.t - mB.b - 10;
-    const rBand = s('rect', { x: xB(0), y: bandTop, width: xB(0.00192) - xB(0), height: bandH, rx: 6, fill: C.roseSoft, stroke: C.roseLine }, svgB);
-    const eBand = s('rect', { x: xB(0), y: bandTop + 18, width: xB(0.00123) - xB(0), height: bandH - 36, rx: 5, fill: C.purpleSoft, stroke: C.purpleLine }, svgB);
-    const tBand = s('rect', { x: xB(0), y: bandTop + 36, width: xB(0.00109) - xB(0), height: bandH - 72, rx: 4, fill: C.blueSoft, stroke: C.blueLine }, svgB);
-    tlB.growX([rBand, eBand, tBand], 60, 520);
+    // Nested translucent vertical bands + crisp dashed right-edge boundary markers
+    const bandMeta = [
+      { key: '02000-raw', val: 0.00192, fill: C.roseSoft, line: C.rose, lbl: T.indBandRaw, ly: bandTop + 14 },
+      { key: '02000-ema', val: 0.00123, fill: C.purpleSoft, line: C.purple, lbl: T.indBandEma, ly: bandTop + 31 },
+      { key: '02000-trend1-ema', val: 0.00109, fill: C.blueSoft, line: C.blue, lbl: T.indBandTrend, ly: bandTop + 48 },
+    ];
+    const tbByKey = Object.fromEntries(D.indicators.tieBands.map((b) => [b.reading, b]));
 
-    // Vertical band markers
-    [
-      [0.00192, C.rose, T.indBandRaw, bandTop + 13],
-      [0.00123, C.purple, T.indBandEma, bandTop + 31],
-      [0.00109, C.blue, T.indBandTrend, bandTop + 49],
-    ].forEach(([val, col, label, ly]) => {
-      st(svgB, xB(val) - 5, ly, label, { fill: col, 'font-size': 9.8, 'font-weight': 600, 'text-anchor': 'end' });
+    const bandFillLayer = s('g', {}, svgB);
+    const bandEdgeLayer = s('g', {}, svgB);
+    const bandLabelLayer = s('g', { 'pointer-events': 'none' }, svgB);
+    const bandHitLayer = s('g', {}, svgB);
+
+    bandMeta.forEach((bm, idx) => {
+      const w = xB(bm.val) - xB(0);
+      const rect = s('rect', { x: xB(0), y: bandTop, width: w, height: bandH, rx: 4, fill: bm.fill, 'fill-opacity': idx === 0 ? 0.72 : 0.65 }, bandFillLayer);
+      const edge = s('line', { x1: xB(bm.val), y1: bandTop, x2: xB(bm.val), y2: bandBot, stroke: bm.line, 'stroke-width': 1.25, 'stroke-dasharray': '3 3' }, bandEdgeLayer);
+      tlB.growWidth(rect, w, 60 + idx * 80, 520);
+      tlB.fade(edge, 380 + idx * 80, 320);
+
+      // Right-aligned inside its band if wide enough, otherwise left-aligned from mB.l + 6 so it never spills left
+      const room = xB(bm.val) - mB.l - 8;
+      const anchor = room >= 158 ? 'end' : 'start';
+      const lx = anchor === 'end' ? xB(bm.val) - 5 : mB.l + 6;
+      const lblN = st(bandLabelLayer, lx, bm.ly, bm.lbl, Object.assign({
+        fill: bm.line, 'font-size': 9.6, 'font-weight': 600, 'text-anchor': anchor,
+      }, haloAttrs(C, 4.0)));
+      fit(lblN, anchor === 'end' ? room : pWB - mB.r - lx - 4);
+      tlB.fade(lblN, 420 + idx * 80, 320);
+
+      // Hover band edge for exact 5-seed tie-band stats
+      const hitEdge = s('rect', { class: 'hit', x: xB(bm.val) - 7, y: bandTop, width: 14, height: bandH, fill: 'transparent' }, bandHitLayer);
+      const tb = tbByKey[bm.key];
+      if (tb) {
+        hoverMark(svgB, hitEdge, null, () => ({
+          title: bm.lbl,
+          rows: [
+            { label: T.indTip.sigma, value: tb.sigma.toFixed(5), color: bm.line },
+            { label: T.indTip.band, value: tb.tie_band.toFixed(5) },
+            { label: T.indTip.outAcc, value: `${tb.outside_correct} / ${tb.outside_total} (${((100 * tb.outside_correct) / tb.outside_total).toFixed(1)}%)` },
+          ],
+        }));
+      }
     });
 
-    // Plot the 4 session median gaps inside the band
-    const ptsY = [bandTop + 72, bandTop + 98, bandTop + 124, bandTop + 150];
+    // Plot the 4 session median gaps cleanly with white-haloed labels so inner boundary lines never obscure text
+    const ptsY = [bandTop + 76, bandTop + 104, bandTop + 132, bandTop + 160];
     T.indSessPts.forEach(([label, val], i) => {
       const px = xB(val), py = ptsY[i];
-      const dot = s('circle', { cx: px, cy: py, r: 5.2, fill: C.s1, stroke: C.surface, 'stroke-width': 1.6 }, svgB);
-      tlB.pop(dot, 220 + i * 70, 340);
-      st(svgB, px + 9, py + 4, `${label} (${val.toFixed(4)})`, { fill: C.ink, 'font-size': 10.2, 'font-weight': 550 });
+      const g = s('g', { class: 'series', 'data-key': `sess-${i}` }, svgB);
+      const dot = s('circle', { cx: px, cy: py, r: 5, fill: C.s1, stroke: C.surface, 'stroke-width': 1.6 }, g);
+      const txt = st(g, px + 9, py + 3.5, `${label} (${val.toFixed(4)})`, Object.assign({
+        fill: C.ink, 'font-size': 10.1, 'font-weight': 550,
+      }, haloAttrs(C, 3.6)));
+      fit(txt, pWB - mB.r - (px + 10));
+      tlB.popCircle(dot, 5, 360 + i * 75, 340);
+      tlB.fade(txt, 460 + i * 75, 340);
+
+      const hit = s('rect', { class: 'hit', x: mB.l, y: py - 12, width: pWB - mB.l - mB.r, height: 24, fill: 'transparent' }, g);
+      hoverMark(svgB, hit, `sess-${i}`, () => ({
+        title: label,
+        rows: [
+          { label: T.indTip.gap, value: `${val.toFixed(4)} BPB`, color: C.s1 },
+          { label: T.indTip.ratio, value: `${((100 * val) / 0.00192).toFixed(0)}% of 0.00192`, color: C.rose },
+        ],
+      }));
     });
 
-    // X-axis ticks
+    // Quiet takeaway note inside bottom of band
+    const inNote = st(svgB, (mB.l + pWB - mB.r) / 2, bandBot - 12, T.indInside, Object.assign({
+      class: 'note', fill: C.rose, 'font-size': 10.2, 'text-anchor': 'middle',
+    }, haloAttrs(C, 3)));
+    fit(inNote, pWB - mB.l - mB.r - 12);
+    tlB.fade(inNote, 760, 360);
+
+    // X-axis
+    s('line', { x1: mB.l, y1: bandBot, x2: pWB - mB.r, y2: bandBot, stroke: C.axis }, svgB);
     [0, 0.0005, 0.0010, 0.0015, 0.0020].forEach((v) => {
       const gx = xB(v);
-      s('line', { x1: gx, y1: HB - mB.b, x2: gx, y2: HB - mB.b + 5, stroke: C.axis }, svgB);
-      st(svgB, gx, HB - mB.b + 17, v === 0 ? '0' : v.toFixed(4), { fill: C.muted, 'font-size': 10, 'text-anchor': 'middle' });
+      s('line', { x1: gx, y1: bandBot, x2: gx, y2: bandBot + 4, stroke: C.axis }, svgB);
+      st(svgB, gx, bandBot + 17, v === 0 ? '0' : v.toFixed(4), {
+        fill: C.muted, 'font-size': 10, 'text-anchor': v === 0 ? 'start' : v === 0.0020 ? 'end' : 'middle',
+      });
     });
-    s('line', { x1: mB.l, y1: HB - mB.b, x2: pW - mB.r, y2: HB - mB.b, stroke: C.axis }, svgB);
-    st(svgB, (mB.l + pW - mB.r) / 2, HB - 6, T.indNoiseX, { fill: C.muted, 'font-size': 10.5, 'text-anchor': 'middle' });
+    const xLblB = st(svgB, (mB.l + pWB - mB.r) / 2, H - 6, T.indNoiseX, { fill: C.muted, 'font-size': 10.4, 'text-anchor': 'middle' });
+    fit(xLblB, pWB - mB.l - mB.r);
 
     host.appendChild(legend([
       [T.indClose, C.s1, 'rect'],
@@ -1042,90 +1565,136 @@
     const C = palette();
     const stacked = ctx.W < 680;
     const panels = h('div', { class: 'panels' });
-    if (!stacked) panels.style.gridTemplateColumns = 'minmax(0, 1.05fr) minmax(0, 1fr)';
+    if (!stacked) panels.style.gridTemplateColumns = 'minmax(0, 1.04fr) minmax(0, 1fr)';
     host.appendChild(panels);
-    const pW = stacked ? Math.max(ctx.W, 300) : Math.floor((ctx.W - 22) / 2);
-    const H = 264;
+    const [pWA, pWB] = stacked ? [Math.max(ctx.W, 300), Math.max(ctx.W, 300)] : panelWidths(ctx.W, 1.04, 1.0, 22);
+    const H = 286;
 
     // Panel A: Compute breakdown per session
     const boxA = h('div', { class: 'panel' }, [h('div', { class: 'fig-title', text: T.colA })]);
     panels.appendChild(boxA);
-    const svgA = svgRoot(pW, H, T.colA);
+    const svgA = svgRoot(pWA, H, T.colA);
     boxA.appendChild(svgA);
     const tlA = ctx.timeline(svgA, 'colA');
 
-    const padL = 88, padR = 14, rowH = 54, topA = 14;
-    const barW = pW - padL - padR;
+    const padL = 94, padR = 12, rowH = 58, topA = 14, botA = 32;
+    const barW = Math.max(120, pWA - padL - padR);
     const xA = linear(0, 100, padL, padL + barW);
 
+    [0, 25, 50, 75, 100].forEach((p) => {
+      const gx = xA(p);
+      s('line', { x1: gx, y1: topA, x2: gx, y2: H - botA, stroke: C.grid }, svgA);
+      st(svgA, gx, H - 10, `${p}%`, {
+        fill: C.muted, 'font-size': 10.2, 'text-anchor': p === 100 ? 'end' : p === 0 ? 'start' : 'middle',
+      });
+    });
+
+    const defsA = s('defs', {}, svgA);
     D.sessions.forEach((sess, i) => {
       const y0 = topA + i * rowH;
-      st(svgA, padL - 8, y0 + 16, sess.short, { fill: C.ink, 'font-size': 11.5, 'font-weight': 650, 'text-anchor': 'end' });
-      st(svgA, padL - 8, y0 + 31, `${sess.stepsInsideNoise}/${sess.comparedSteps}`, { fill: C.muted, 'font-size': 10, 'text-anchor': 'end' });
+      const g = s('g', { class: 'series', 'data-key': sess.id }, svgA);
 
-      // Stacked bar: Control, Code, Config
+      const nLbl = st(g, padL - 8, y0 + 16, sess.short, { fill: C.ink, 'font-size': 11.4, 'font-weight': 650, 'text-anchor': 'end' });
+      fit(nLbl, padL - 12);
+      const sLbl = st(g, padL - 8, y0 + 32, T.colSteps(sess.stepsInsideNoise, sess.comparedSteps), { fill: C.muted, 'font-size': 9.8, 'text-anchor': 'end' });
+      fit(sLbl, padL - 12);
+
+      // Single per-row clipPath so stacked bar reveals smoothly left-to-right with zero gaps between segments
+      const clipId = `col-clip-${i}`;
+      const cp = s('clipPath', { id: clipId }, defsA);
+      const cpRect = s('rect', { x: padL, y: y0 + 2, width: barW, height: 22 }, cp);
+      const stackG = s('g', { 'clip-path': `url(#${clipId})` }, g);
       const segs = [
-        [sess.shareControl, C.other],
+        [sess.shareControl, C.neutral],
         [sess.shareCode, C.s3],
         [sess.shareConfig, C.s2],
       ];
       let acc = 0;
-      const rects = [];
       segs.forEach(([pct, col]) => {
         const x1 = xA(acc), w = Math.max(0, xA(acc + pct) - x1);
-        if (w > 0.5) rects.push(s('rect', { x: x1, y: y0 + 4, width: w, height: 16, rx: 2, fill: col }, svgA));
+        if (w > 0.4) s('rect', { x: x1, y: y0 + 4, width: w, height: 16, rx: 2, fill: col }, stackG);
         acc += pct;
       });
-      tlA.growX(rects, i * 90, 480);
+      tlA.growWidth(cpRect, barW, i * 95, 520);
 
       // Noise bar beneath
-      s('rect', { x: padL, y: y0 + 25, width: barW, height: 10, rx: 3, fill: C.wash }, svgA);
-      const nw = Math.max(2, xA(sess.shareInsideNoise) - padL);
-      const nb = s('rect', { x: padL, y: y0 + 25, width: nw, height: 10, rx: 3, fill: C.s4 }, svgA);
-      tlA.growX(nb, 140 + i * 90, 480);
-      st(svgA, Math.min(padL + barW - 2, padL + nw + 6), y0 + 34, T.colNoiseTag(sess.shareInsideNoise.toFixed(1)), {
-        fill: C.s4, 'font-size': 10, 'font-weight': 650, 'text-anchor': padL + nw + 70 > pW ? 'end' : 'start',
-      });
-    });
+      s('rect', { x: padL, y: y0 + 26, width: barW, height: 11, rx: 3, fill: C.wash }, g);
+      const nw = Math.max(3, xA(sess.shareInsideNoise) - padL);
+      const nb = s('rect', { x: padL, y: y0 + 26, width: nw, height: 11, rx: 3, fill: C.s4 }, g);
+      tlA.growWidth(nb, nw, 120 + i * 95, 500);
 
-    [0, 25, 50, 75, 100].forEach((p) => {
-      st(svgA, xA(p), H - 8, `${p}%`, { fill: C.muted, 'font-size': 10.2, 'text-anchor': 'middle' });
+      // Guard rose label: place cleanly inside in C.onFill if bar nears right edge
+      const insideNoise = nw > barW - 78;
+      const tagN = st(g, insideNoise ? padL + nw - 5 : padL + nw + 6, y0 + 35, T.colNoiseTag(sess.shareInsideNoise.toFixed(1)), Object.assign({
+        fill: insideNoise ? C.onFill : C.s4, 'font-size': 9.8, 'font-weight': 650,
+        'text-anchor': insideNoise ? 'end' : 'start',
+      }, insideNoise ? {} : haloAttrs(C, 2.8)));
+      tlA.fade(tagN, 360 + i * 95, 320);
+
+      const hit = s('rect', { class: 'hit', x: 0, y: y0, width: pWA, height: rowH - 6, fill: 'transparent' }, g);
+      hoverMark(svgA, hit, sess.id, () => ({
+        title: `${sess.agent} · ${sess.submissionName}`,
+        rows: [
+          { label: T.colTip.ctrl, value: `${sess.shareControl.toFixed(1)}%`, color: C.neutral },
+          { label: T.colTip.code, value: `${sess.shareCode.toFixed(1)}%`, color: C.s3 },
+          { label: T.colTip.cfg, value: `${sess.shareConfig.toFixed(1)}%`, color: C.s2 },
+          { label: T.colTip.noise, value: `${sess.shareInsideNoise.toFixed(1)}%`, color: C.s4 },
+          { label: T.colTip.steps, value: `${sess.stepsInsideNoise} / ${sess.comparedSteps}` },
+        ],
+      }));
     });
 
     // Panel B: Pricing asymmetry cards
     const boxB = h('div', { class: 'panel' }, [h('div', { class: 'fig-title', text: T.colB })]);
     panels.appendChild(boxB);
-    const svgB = svgRoot(pW, H, T.colB);
+    const svgB = svgRoot(pWB, H, T.colB);
     boxB.appendChild(svgB);
     const tlB = ctx.timeline(svgB, 'colB');
 
-    const cardH = 60, gap = 10;
+    // Admission gate banner (uses T.colPriceCap cleanly)
+    const capG = s('g', {}, svgB);
+    s('rect', { x: 4, y: 4, width: pWB - 8, height: 22, rx: 7, fill: C.wash, stroke: C.grid }, capG);
+    const capLbl = st(capG, pWB / 2, 18.5, T.colPriceCap, { fill: C.soft, 'font-size': 10, 'font-weight': 600, 'text-anchor': 'middle' });
+    fit(capLbl, pWB - 24);
+    tlB.fade(capG, 0, 320);
+
+    const cardH = 56, gap = 8;
     const tone = {
-      ok: { bg: C.blueSoft, bd: C.blueLine, ink: C.s1 },
-      warn: { bg: C.purpleSoft, bd: C.purpleLine, ink: C.purple },
-      err: { bg: C.roseSoft, bd: C.roseLine, ink: C.rose },
+      ok: { bg: C.blueSoft, bd: C.blueLine, dot: C.s1 },
+      warn: { bg: C.purpleSoft, bd: C.purpleLine, dot: C.purple },
+      err: { bg: C.roseSoft, bd: C.roseLine, dot: C.s4 },
     };
-    T.colPriceItems.forEach(([title, stat, note, kind], i) => {
-      const y0 = 12 + i * (cardH + gap);
+    T.colPriceItems.forEach(([title, stat, note, kind, tipRows], i) => {
+      const y0 = 34 + i * (cardH + gap);
       const tn = tone[kind];
-      const g = s('g', {}, svgB);
-      s('rect', { x: 6, y: y0, width: pW - 12, height: cardH, rx: 10, fill: tn.bg, stroke: tn.bd, 'stroke-width': 1.2 }, g);
-      const stN = st(g, pW - 18, y0 + 22, stat, { fill: tn.ink, 'font-size': 12, 'font-weight': 700, 'text-anchor': 'end' });
-      const statW = stN.getComputedTextLength ? stN.getComputedTextLength() : 96;
-      const tiN = st(g, 18, y0 + 22, title, { fill: C.ink, 'font-size': 11.6, 'font-weight': 650 });
-      fit(tiN, Math.max(90, pW - 44 - statW));
-      const ntN = st(g, 18, y0 + 43, note, { fill: C.muted, 'font-size': 10.5 });
-      fit(ntN, pW - 36);
-      tlB.fade(g, i * 120, 420, 6);
+      const g = s('g', { class: 'series', 'data-key': `price-${i}` }, svgB);
+      s('rect', { x: 4, y: y0, width: pWB - 8, height: cardH, rx: 10, fill: tn.bg, stroke: tn.bd, 'stroke-width': 1.2 }, g);
+      s('circle', { cx: 16, cy: y0 + 18, r: 3.6, fill: tn.dot }, g);
+      const stN = st(g, pWB - 14, y0 + 21, stat, { fill: C.ink, 'font-size': 11.4, 'font-weight': 700, 'text-anchor': 'end' });
+      const statW = stN.getComputedTextLength ? stN.getComputedTextLength() : 90;
+      const tiN = st(g, 26, y0 + 21, title, { fill: C.ink, 'font-size': 11.2, 'font-weight': 650 });
+      fit(tiN, Math.max(80, pWB - 52 - statW));
+      const ntN = st(g, 26, y0 + 41, note, { fill: C.muted, 'font-size': 10.3 });
+      fit(ntN, pWB - 40);
+      tlB.fade(g, 90 + i * 110, 380, 6);
+
+      const hit = s('rect', { class: 'hit', x: 4, y: y0, width: pWB - 8, height: cardH, rx: 10, fill: 'transparent' }, g);
+      hoverMark(svgB, hit, `price-${i}`, () => ({
+        title,
+        rows: tipRows.map(([label, value], k) => ({ label, value, color: k === 0 ? tn.dot : undefined })),
+      }));
     });
-    // Footer takeaway box
-    const ny = 12 + 3 * (cardH + gap);
-    s('rect', { x: 6, y: ny, width: pW - 12, height: H - ny - 6, rx: 8, fill: C.wash }, svgB);
-    const ftN = st(svgB, 16, ny + 17, T.colStackNote, { fill: C.soft, 'font-size': 10.2, 'font-weight': 550 });
-    for (const sp of ftN.querySelectorAll('tspan')) fit(sp, pW - 32);
+
+    // Footer takeaway box with generous padding
+    const ny = 34 + 3 * (cardH + gap) + 2;
+    const ftG = s('g', {}, svgB);
+    s('rect', { x: 4, y: ny, width: pWB - 8, height: H - ny - 6, rx: 9, fill: C.wash }, ftG);
+    const ftN = st(ftG, 14, ny + 20, T.colStackNote, { fill: C.soft, 'font-size': 10.2, 'font-weight': 550, 'data-lh': 15 });
+    fitLines(ftN, pWB - 28);
+    tlB.fade(ftG, 440, 380);
 
     host.appendChild(legend([
-      [T.colLeg[0], C.other, 'rect'],
+      [T.colLeg[0], C.neutral, 'rect'],
       [T.colLeg[1], C.s3, 'rect'],
       [T.colLeg[2], C.s2, 'rect'],
       [T.colLeg[3], C.s4, 'rect'],
@@ -1139,75 +1708,154 @@
     const C = palette();
     const stacked = ctx.W < 680;
     const panels = h('div', { class: 'panels' });
-    if (!stacked) panels.style.gridTemplateColumns = 'minmax(0, 1.05fr) minmax(0, 1fr)';
+    if (!stacked) panels.style.gridTemplateColumns = 'minmax(0, 1.04fr) minmax(0, 1fr)';
     host.appendChild(panels);
-    const pW = stacked ? Math.max(ctx.W, 300) : Math.floor((ctx.W - 22) / 2);
-    const H = 290;
+    const [pWA, pWB] = stacked ? [Math.max(ctx.W, 300), Math.max(ctx.W, 300)] : panelWidths(ctx.W, 1.04, 1.0, 22);
+    const H = 310;
 
-    // Panel A: 4 signals + 4 verdicts
+    // Panel A: 4 signals -> Operator Index -> 4 verdicts
     const boxA = h('div', { class: 'panel' }, [h('div', { class: 'fig-title', text: T.paA })]);
     panels.appendChild(boxA);
-    const svgA = svgRoot(pW, H, T.paA);
+    const svgA = svgRoot(pWA, H, T.paA);
     boxA.appendChild(svgA);
     const tlA = ctx.timeline(svgA, 'paA');
 
-    // Top 2x2 signals
-    const sw = (pW - 22) / 2, sh = 42;
-    T.paSignals.forEach(([k, desc], i) => {
+    const defsA = s('defs', {}, svgA);
+    for (const [id, col] of [['blue', C.blue], ['purple', C.purple]]) {
+      const mk = s('marker', {
+        id: `pa-arr-${id}`, viewBox: '0 0 8 8', refX: 6.5, refY: 4,
+        markerWidth: 6, markerHeight: 6, orient: 'auto',
+      }, defsA);
+      s('path', { d: 'M0.5,0.8 L7.5,4 L0.5,7.2 z', fill: col }, mk);
+    }
+
+    const sw = (pWA - 20) / 2, sh = 41;
+    const leftMid = 4 + sw / 2, rightMid = 4 + sw + 12 + sw / 2;
+
+    T.paSignals.forEach(([k, desc, tipRows], i) => {
       const col = i % 2, row = Math.floor(i / 2);
-      const x = 6 + col * (sw + 10), y = 8 + row * (sh + 8);
-      const g = s('g', {}, svgA);
+      const x = 4 + col * (sw + 12), y = 6 + row * (sh + 7);
+      const g = s('g', { class: 'series', 'data-key': `sig-${i}` }, svgA);
       s('rect', { x, y, width: sw, height: sh, rx: 8, fill: C.blueSoft, stroke: C.blueLine }, g);
-      st(g, x + 10, y + 17, k, { fill: C.s1, 'font-size': 11.2, 'font-weight': 700, 'font-family': 'var(--mono)' });
-      st(g, x + 10, y + 33, desc, { fill: C.muted, 'font-size': 9.8 });
-      tlA.fade(g, i * 65, 360, 4);
+      const kN = st(g, x + 9, y + 17, k, { fill: C.s1, 'font-size': 11, 'font-weight': 700, 'font-family': 'var(--mono)' });
+      fit(kN, sw - 16);
+      const dN = st(g, x + 9, y + 33, desc, { fill: C.muted, 'font-size': 9.8 });
+      fit(dN, sw - 16);
+      tlA.fade(g, i * 65, 340, 4);
+
+      const hit = s('rect', { class: 'hit', x, y, width: sw, height: sh, rx: 8, fill: 'transparent' }, g);
+      hoverMark(svgA, hit, `sig-${i}`, () => ({
+        title: k,
+        rows: tipRows.map(([label, value], j) => ({ label, value, color: j === 0 ? C.s1 : undefined })),
+      }));
     });
 
-    // Middle index banner
-    const iy = 112;
-    s('rect', { x: 6, y: iy, width: pW - 12, height: 28, rx: 8, fill: C.purpleSoft, stroke: C.purpleLine }, svgA);
-    const idxLbl = st(svgA, pW / 2, iy + 18, T.paIndex, { fill: C.purple, 'font-size': 10.2, 'font-weight': 600, 'text-anchor': 'middle' });
-    fit(idxLbl, pW - 24);
+    // Flow connectors: Signals -> Operator Index
+    const iy = 120;
+    const c1a = s('path', {
+      d: `M${leftMid},96 L${leftMid},106 Q${leftMid},110 ${leftMid + 6},110 L${pWA / 2 - 14},110 L${pWA / 2 - 14},117`,
+      fill: 'none', stroke: C.blue, 'stroke-width': 1.4, 'marker-end': 'url(#pa-arr-blue)',
+    }, svgA);
+    const c1b = s('path', {
+      d: `M${rightMid},96 L${rightMid},106 Q${rightMid},110 ${rightMid - 6},110 L${pWA / 2 + 14},110 L${pWA / 2 + 14},117`,
+      fill: 'none', stroke: C.blue, 'stroke-width': 1.4, 'marker-end': 'url(#pa-arr-blue)',
+    }, svgA);
+    tlA.drawPath(c1a, 240, 320);
+    tlA.drawPath(c1b, 240, 320);
+
+    // Middle Operator Index banner
+    const idxG = s('g', { class: 'series', 'data-key': 'pa-index' }, svgA);
+    s('rect', { x: 4, y: iy, width: pWA - 8, height: 30, rx: 8, fill: C.purpleSoft, stroke: C.purpleLine, 'stroke-width': 1.2 }, idxG);
+    const idxLbl = st(idxG, pWA / 2, iy + 19, T.paIndex, { fill: C.purple, 'font-size': 10.2, 'font-weight': 650, 'text-anchor': 'middle' });
+    fit(idxLbl, pWA - 22);
+    tlA.fade(idxG, 360, 340);
+    const hitIdx = s('rect', { class: 'hit', x: 4, y: iy, width: pWA - 8, height: 30, rx: 8, fill: 'transparent' }, idxG);
+    hoverMark(svgA, hitIdx, 'pa-index', () => ({
+      title: 'Operator Prior-Art Index',
+      rows: T.paIndexTip.map(([label, value], j) => ({ label, value, color: j === 0 ? C.purple : undefined })),
+    }));
+
+    // Flow connectors: Operator Index -> 4 Verdicts
+    const vy0 = 176;
+    const c2a = s('path', {
+      d: `M${pWA / 2 - 14},${iy + 30} L${pWA / 2 - 14},${iy + 40} L${leftMid + 6},${iy + 40} Q${leftMid},${iy + 40} ${leftMid},${iy + 44} L${leftMid},${vy0 - 3}`,
+      fill: 'none', stroke: C.purple, 'stroke-width': 1.4, 'marker-end': 'url(#pa-arr-purple)',
+    }, svgA);
+    const c2b = s('path', {
+      d: `M${pWA / 2 + 14},${iy + 30} L${pWA / 2 + 14},${iy + 40} L${rightMid - 6},${iy + 40} Q${rightMid},${iy + 40} ${rightMid},${iy + 44} L${rightMid},${vy0 - 3}`,
+      fill: 'none', stroke: C.purple, 'stroke-width': 1.4, 'marker-end': 'url(#pa-arr-purple)',
+    }, svgA);
+    tlA.drawPath(c2a, 460, 320);
+    tlA.drawPath(c2b, 460, 320);
 
     // Bottom 2x2 verdicts
     const vtone = {
-      ok: { bg: C.blueSoft, bd: C.blueLine, ink: C.s1 },
-      err: { bg: C.roseSoft, bd: C.roseStrong, ink: C.rose },
-      warn: { bg: C.purpleSoft, bd: C.purpleLine, ink: C.purple },
+      ok: { bg: C.blueSoft, bd: C.blueLine, dot: C.s1 },
+      err: { bg: C.roseSoft, bd: C.roseStrong, dot: C.s4 },
+      warn: { bg: C.purpleSoft, bd: C.purpleLine, dot: C.purple },
     };
-    const vh = 56;
-    T.paVerdicts.forEach(([v, cond, eff, kind], i) => {
+    const vh = 59;
+    T.paVerdicts.forEach(([v, cond, eff, kind, tipRows], i) => {
       const col = i % 2, row = Math.floor(i / 2);
-      const x = 6 + col * (sw + 10), y = 152 + row * (vh + 8);
+      const x = 4 + col * (sw + 12), y = vy0 + row * (vh + 8);
       const tn = vtone[kind];
-      const g = s('g', {}, svgA);
+      const g = s('g', { class: 'series', 'data-key': `ver-${i}` }, svgA);
       s('rect', { x, y, width: sw, height: vh, rx: 9, fill: tn.bg, stroke: tn.bd, 'stroke-width': kind === 'err' ? 1.5 : 1.1 }, g);
-      st(g, x + 10, y + 18, v, { fill: tn.ink, 'font-size': 11.2, 'font-weight': 700, 'font-family': 'var(--mono)' });
-      st(g, x + 10, y + 34, cond, { fill: C.ink, 'font-size': 10.1 });
-      st(g, x + 10, y + 48, eff, { fill: C.muted, 'font-size': 9.7 });
-      tlA.fade(g, 200 + i * 70, 380, 5);
+      s('circle', { cx: x + 13, cy: y + 15, r: 3.3, fill: tn.dot }, g);
+      const vN = st(g, x + 21, y + 18.5, v, { fill: C.ink, 'font-size': 11, 'font-weight': 700, 'font-family': 'var(--mono)' });
+      fit(vN, sw - 28);
+      const cN = st(g, x + 10, y + 35, cond, { fill: C.ink, 'font-size': 10.1 });
+      fit(cN, sw - 18);
+      const eN = st(g, x + 10, y + 50, eff, { fill: C.muted, 'font-size': 9.7 });
+      fit(eN, sw - 18);
+      tlA.fade(g, 560 + i * 70, 360, 5);
+
+      const hit = s('rect', { class: 'hit', x, y, width: sw, height: vh, rx: 9, fill: 'transparent' }, g);
+      hoverMark(svgA, hit, `ver-${i}`, () => ({
+        title: v,
+        rows: tipRows.map(([label, value], j) => ({ label, value, color: j === 0 ? tn.dot : undefined })),
+      }));
     });
 
     // Panel B: 10-session backtest bars
     const boxB = h('div', { class: 'panel' }, [h('div', { class: 'fig-title', text: T.paB })]);
     panels.appendChild(boxB);
-    const svgB = svgRoot(pW, H, T.paB);
+    const svgB = svgRoot(pWB, H, T.paB);
     boxB.appendChild(svgB);
     const tlB = ctx.timeline(svgB, 'paB');
 
-    const padL = 8, barMax = pW - 92, rowH = 44;
-    const barCols = [C.s1, C.other, C.s1, C.s4, C.s4, C.s3];
-    T.paBars.forEach(([label, num, den, txt], i) => {
+    const padL = 6, valCol = 72, barMax = Math.max(100, pWB - padL - valCol - 10), rowH = 49;
+    const barCols = [C.s1, C.neutral, C.s1, C.s4, C.s4, C.s3];
+    T.paBars.forEach(([label, num, den, txt, note], i) => {
       const y0 = 10 + i * rowH;
       const pct = den > 0 ? num / den : 0;
-      st(svgB, padL, y0 + 13, label, { fill: C.ink, 'font-size': 11.2, 'font-weight': 550 });
-      s('rect', { x: padL, y: y0 + 19, width: barMax, height: 14, rx: 4, fill: C.wash }, svgB);
-      const bw = Math.max(num > 0 ? 4 : 0, pct * barMax);
-      if (bw > 0) {
-        const b = s('rect', { x: padL, y: y0 + 19, width: bw, height: 14, rx: 4, fill: barCols[i] }, svgB);
-        tlB.growX(b, i * 85, 480);
+      const g = s('g', { class: 'series', 'data-key': `bar-${i}` }, svgB);
+      const lblN = st(g, padL, y0 + 14, label, { fill: C.ink, 'font-size': 11.2, 'font-weight': 550 });
+      fit(lblN, pWB - padL - 8);
+      s('rect', { x: padL, y: y0 + 21, width: barMax, height: 14, rx: 4, fill: C.wash }, g);
+      if (num > 0) {
+        const bw = Math.max(4, pct * barMax);
+        const b = s('rect', { x: padL, y: y0 + 21, width: bw, height: 14, rx: 4, fill: barCols[i] }, g);
+        tlB.growWidth(b, bw, i * 85, 500);
+      } else {
+        // Explicit zero-tick highlight so 0 / 81 stands out sharply beside 80 / 81
+        const zeroTick = s('rect', { x: padL, y: y0 + 20, width: 3.5, height: 16, rx: 1.5, fill: C.s4 }, g);
+        tlB.fade(zeroTick, i * 85 + 160, 320);
       }
-      st(svgB, padL + barMax + 8, y0 + 30, txt, { fill: i === 3 || i === 4 ? C.s4 : C.ink, 'font-size': 11.2, 'font-weight': 650 });
+      const valN = st(g, padL + barMax + 8, y0 + 32, txt, {
+        fill: i === 3 || i === 4 ? C.s4 : C.ink, 'font-size': 11.2, 'font-weight': 650,
+      });
+      fit(valN, valCol - 4);
+      tlB.fade(valN, 200 + i * 85, 320);
+
+      const hit = s('rect', { class: 'hit', x: 0, y: y0, width: pWB, height: rowH - 6, fill: 'transparent' }, g);
+      hoverMark(svgB, hit, `bar-${i}`, () => ({
+        title: label,
+        rows: [
+          { label: LANG === 'en' ? 'Count' : '统计', value: `${txt} (${(100 * pct).toFixed(1)}%)`, color: barCols[i] },
+          { label: LANG === 'en' ? 'Note' : '说明', value: note },
+        ],
+      }));
     });
   }
 
@@ -1218,75 +1866,117 @@
     const C = palette();
     const stacked = ctx.W < 680;
     const panels = h('div', { class: 'panels' });
-    if (!stacked) panels.style.gridTemplateColumns = 'minmax(0, 0.92fr) minmax(0, 1.15fr)';
+    if (!stacked) panels.style.gridTemplateColumns = 'minmax(0, 0.96fr) minmax(0, 1.04fr)';
     host.appendChild(panels);
-    const pW = stacked ? Math.max(ctx.W, 300) : Math.floor((ctx.W - 22) / 2);
-    const H = 332;
+    const [pWA, pWB] = stacked ? [Math.max(ctx.W, 300), Math.max(ctx.W, 300)] : panelWidths(ctx.W, 0.96, 1.04, 22);
+    const H = 348;
 
     // Panel A: 106 operators breakdown
     const boxA = h('div', { class: 'panel' }, [h('div', { class: 'fig-title', text: T.frA })]);
     panels.appendChild(boxA);
-    const svgA = svgRoot(pW, H, T.frA);
+    const svgA = svgRoot(pWA, H, T.frA);
     boxA.appendChild(svgA);
     const tlA = ctx.timeline(svgA, 'frA');
 
-    // Top big segmented bar
-    const bw = pW - 16, total = 106;
+    // Seamless segmented top bar (41 | 3 | 62) with explicit callout for the tiny 3-op Free slice
+    const bw = pWA - 12, total = 106, barY = 24, barH = 26;
     const segCols = [C.s1, C.s5, C.s4];
-    let sx = 8;
-    const segRects = [];
-    T.frOps.forEach(([label, count], i) => {
-      const w = (count / total) * bw;
-      segRects.push(s('rect', { x: sx, y: 14, width: Math.max(6, w - 2), height: 26, rx: 5, fill: segCols[i] }, svgA));
-      if (w > 28) st(svgA, sx + w / 2, 31, String(count), { fill: C.onFill, 'font-size': 12, 'font-weight': 700, 'text-anchor': 'middle' });
-      sx += w;
-    });
-    tlA.growX(segRects, 40, 520);
+    const defsA = s('defs', {}, svgA);
+    const cp = s('clipPath', { id: 'fr-bar-clip' }, defsA);
+    const cpRect = s('rect', { x: 6, y: barY - 2, width: bw, height: barH + 4 }, cp);
+    const segGroup = s('g', { 'clip-path': 'url(#fr-bar-clip)' }, svgA);
 
-    // Detail cards for each of the 3 op classes
+    let sx = 6;
+    const sliceMeta = [];
+    T.frOps.forEach(([label, count], i) => {
+      const rawW = (count / total) * bw;
+      const w = Math.max(7, rawW - 2);
+      const sg = s('g', { class: 'series', 'data-key': `op-${i}` }, segGroup);
+      s('rect', { x: sx, y: barY, width: w, height: barH, rx: 5, fill: segCols[i] }, sg);
+      if (rawW > 28) {
+        st(sg, sx + w / 2, barY + 17, String(count), { fill: C.onFill, 'font-size': 12, 'font-weight': 700, 'text-anchor': 'middle' });
+      } else {
+        // Callout tick + number above the narrow "3" Free slice so all 3 counts are immediately readable
+        const midX = sx + w / 2;
+        const callG = s('g', { class: 'series', 'data-key': `op-${i}` }, svgA);
+        s('line', { x1: midX, y1: barY - 1, x2: midX, y2: 14, stroke: segCols[i], 'stroke-width': 1.4 }, callG);
+        st(callG, midX, 11.5, String(count), { fill: segCols[i], 'font-size': 11, 'font-weight': 700, 'text-anchor': 'middle' });
+        tlA.fade(callG, 360, 320);
+      }
+      sliceMeta.push({ x: sx, w, i, label, col: segCols[i] });
+      sx += rawW;
+    });
+    tlA.growWidth(cpRect, bw, 40, 560);
+
+    // Hit overlays on top segmented bar linked to detail cards
+    sliceMeta.forEach(({ x, w, i, label, col }) => {
+      const hit = s('rect', { class: 'hit', x: x - 2, y: barY - 4, width: Math.max(w + 4, 14), height: barH + 8, fill: 'transparent' }, svgA);
+      hoverMark(svgA, hit, `op-${i}`, () => ({
+        title: label,
+        rows: T.frOpTips[i].map(([k, v], j) => ({ label: k, value: v, color: j === 0 ? col : undefined })),
+      }));
+    });
+
+    // Detail cards for each of the 3 op classes (high-contrast titles + 2-line examples)
     const cardTone = [
-      { bg: C.blueSoft, bd: C.blueLine, ink: C.s1 },
-      { bg: C.purpleSoft, bd: C.purpleLine, ink: C.s5 },
-      { bg: C.roseSoft, bd: C.roseLine, ink: C.s4 },
+      { bg: C.blueSoft, bd: C.blueLine, dot: C.s1 },
+      { bg: C.purpleSoft, bd: C.purpleLine, dot: C.s5 },
+      { bg: C.roseSoft, bd: C.roseLine, dot: C.s4 },
     ];
     T.frOps.forEach(([label, count, examples], i) => {
-      const y0 = 56 + i * 86;
+      const y0 = 66 + i * 92;
       const tn = cardTone[i];
-      const g = s('g', {}, svgA);
-      s('rect', { x: 8, y: y0, width: bw, height: 76, rx: 10, fill: tn.bg, stroke: tn.bd }, g);
-      st(g, 18, y0 + 23, `${label}`, { fill: tn.ink, 'font-size': 12, 'font-weight': 700 });
-      st(g, bw - 4, y0 + 23, `${count} / 106 (${(100 * count / total).toFixed(1)}%)`, { fill: tn.ink, 'font-size': 11.4, 'font-weight': 650, 'text-anchor': 'end' });
-      const exN = st(g, 18, y0 + 46, examples, { fill: C.soft, 'font-size': 10.4 });
-      fit(exN, bw - 22);
-      tlA.fade(g, 140 + i * 90, 380, 5);
+      const g = s('g', { class: 'series', 'data-key': `op-${i}` }, svgA);
+      s('rect', { x: 6, y: y0, width: bw, height: 84, rx: 10, fill: tn.bg, stroke: tn.bd, 'stroke-width': 1.2 }, g);
+      s('circle', { cx: 18, cy: y0 + 21, r: 4, fill: tn.dot }, g);
+      const cntTxt = `${count} / 106 (${((100 * count) / total).toFixed(1)}%)`;
+      const cntN = st(g, 6 + bw - 12, y0 + 24.5, cntTxt, { fill: C.ink, 'font-size': 11, 'font-weight': 650, 'text-anchor': 'end' });
+      const cntW = cntN.getComputedTextLength ? cntN.getComputedTextLength() : 96;
+      const lblN = st(g, 28, y0 + 24.5, label, { fill: C.ink, 'font-size': 11.8, 'font-weight': 700 });
+      fit(lblN, Math.max(70, bw - cntW - 42));
+      const exN = st(g, 18, y0 + 47, examples, { fill: C.soft, 'font-size': 10.5, 'data-lh': 15 });
+      fitLines(exN, bw - 26);
+      tlA.fade(g, 160 + i * 95, 380, 5);
+
+      const hit = s('rect', { class: 'hit', x: 6, y: y0, width: bw, height: 84, rx: 10, fill: 'transparent' }, g);
+      hoverMark(svgA, hit, `op-${i}`, () => ({
+        title: label,
+        rows: T.frOpTips[i].map(([k, v], j) => ({ label: k, value: v, color: j === 0 ? tn.dot : undefined })),
+      }));
     });
 
     // Panel B: 19 unconventional probes categorized
     const boxB = h('div', { class: 'panel' }, [h('div', { class: 'fig-title', text: T.frB })]);
     panels.appendChild(boxB);
-    const svgB = svgRoot(pW, H, T.frB);
+    const svgB = svgRoot(pWB, H, T.frB);
     boxB.appendChild(svgB);
     const tlB = ctx.timeline(svgB, 'frB');
 
     const ptone = {
       ok: { bg: C.blueSoft, bd: C.blueLine, dot: C.s1 },
       blue: { bg: C.surface, bd: C.blueLine, dot: C.s3 },
-      muted: { bg: C.wash, bd: C.line || C.grid, dot: C.muted },
+      muted: { bg: C.wash, bd: C.axis, dot: C.neutral },
       err: { bg: C.roseSoft, bd: C.roseStrong, dot: C.s4 },
       warn: { bg: C.purpleSoft, bd: C.purpleLine, dot: C.s5 },
     };
-    const rh = 58, rgap = 6;
-    T.frProbes.forEach(([cat, detail, kind], i) => {
-      const y0 = 8 + i * (rh + rgap);
+    const rh = 60, rgap = 8;
+    T.frProbes.forEach(([cat, detail, kind, tipRows], i) => {
+      const y0 = 6 + i * (rh + rgap);
       const tn = ptone[kind];
-      const g = s('g', {}, svgB);
-      s('rect', { x: 6, y: y0, width: pW - 12, height: rh, rx: 9, fill: tn.bg, stroke: tn.bd, 'stroke-width': kind === 'err' ? 1.5 : 1.1 }, g);
-      s('circle', { cx: 19, cy: y0 + 16, r: 4, fill: tn.dot }, g);
-      st(g, 30, y0 + 19, cat, { fill: kind === 'err' ? C.rose : C.ink, 'font-size': 11.4, 'font-weight': 650 });
-      const dNode = st(g, 30, y0 + 35, detail, { fill: C.muted, 'font-size': 10.1, 'data-lh': 13.5 });
-      for (const sp of dNode.querySelectorAll('tspan')) fit(sp, pW - 44);
-      fit(dNode, pW - 44);
+      const g = s('g', { class: 'series', 'data-key': `probe-${i}` }, svgB);
+      s('rect', { x: 4, y: y0, width: pWB - 8, height: rh, rx: 9, fill: tn.bg, stroke: tn.bd, 'stroke-width': kind === 'err' ? 1.5 : 1.1 }, g);
+      s('circle', { cx: 17, cy: y0 + 17, r: 4, fill: tn.dot }, g);
+      const catN = st(g, 28, y0 + 20.5, cat, { fill: C.ink, 'font-size': 11.4, 'font-weight': 650 });
+      fit(catN, pWB - 40);
+      const dNode = st(g, 28, y0 + 37, detail, { fill: C.muted, 'font-size': 10.3, 'data-lh': 14.2 });
+      fitLines(dNode, pWB - 40);
       tlB.fade(g, 100 + i * 80, 380, 5);
+
+      const hit = s('rect', { class: 'hit', x: 4, y: y0, width: pWB - 8, height: rh, rx: 9, fill: 'transparent' }, g);
+      hoverMark(svgB, hit, `probe-${i}`, () => ({
+        title: cat,
+        rows: tipRows.map(([k, v], j) => ({ label: k, value: v, color: j === 0 ? tn.dot : undefined })),
+      }));
     });
   }
 
@@ -1301,16 +1991,26 @@
     'prior-art-flow': drawPriorArt,
     'freedom-ledger': drawFreedom,
   };
-  const NO_REPLAY = new Set(['gym-arch']);
+  const NO_REPLAY = new Set(); // All 8 figures have clean entrance timelines and replay seamlessly.
   const state = new WeakMap();
+
   const watcher = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
     for (const entry of entries) {
-      const unit = entry.target.__unit;
-      if (!unit) continue;
-      if (unit.loop) { unit.loop(entry.isIntersecting); continue; }
-      if (entry.isIntersecting) { unit.played.add(unit.key); unit.timeline.play(); watcher.unobserve(entry.target); }
+      const rec = entry.target.__obs;
+      if (!rec) continue;
+      for (const loopFn of rec.loops) loopFn(entry.isIntersecting);
+      if (entry.isIntersecting && rec.units.length) {
+        const pending = rec.units.splice(0);
+        for (const u of pending) { u.played.add(u.key); u.timeline.play(); }
+        if (!rec.loops.length) watcher.unobserve(entry.target);
+      }
     }
-  }, { rootMargin: '0px 0px -10% 0px', threshold: 0.1 }) : null;
+  }, { rootMargin: '0px 0px -6% 0px', threshold: 0.05 }) : null;
+
+  function attachObs(el) {
+    if (!el.__obs) el.__obs = { units: [], loops: [] };
+    return el.__obs;
+  }
 
   function innerWidth(host) {
     const st_ = getComputedStyle(host);
@@ -1320,8 +2020,8 @@
 
   function render(host, mode) {
     const st8 = state.get(host) || { played: new Set(), units: [], loops: [] };
-    st8.units.forEach((u) => { u.timeline.cancel(); if (watcher) watcher.unobserve(u.el); });
-    st8.loops.forEach((l) => { l.stop(); if (watcher) watcher.unobserve(l.el); });
+    st8.units.forEach((u) => { u.timeline.cancel(); if (watcher) watcher.unobserve(u.el); delete u.el.__obs; });
+    st8.loops.forEach((l) => { l.stop(); if (watcher) watcher.unobserve(l.el); delete l.el.__obs; });
     st8.units = []; st8.loops = [];
     host.replaceChildren();
     const name = host.dataset.figure, animated = motionOK();
@@ -1337,6 +2037,7 @@
     };
     st8.width = ctx.W;
     if (FIGURES[name]) FIGURES[name](host, ctx);
+
     if (animated && !NO_REPLAY.has(name)) {
       const button = h('button', { class: 'fig-replay', type: 'button', title: T.replay, 'aria-label': T.replay });
       const icon = s('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' }, button);
@@ -1348,16 +2049,19 @@
       foot.appendChild(button);
       host.appendChild(foot);
     }
+
+    const observed = new Set();
     for (const unit of st8.units) {
       if (mode === 'replay' || !watcher) { st8.played.add(unit.key); unit.timeline.play(); continue; }
-      unit.el.__unit = { key: unit.key, timeline: unit.timeline, played: st8.played };
-      watcher.observe(unit.el);
+      attachObs(unit.el).units.push({ key: unit.key, timeline: unit.timeline, played: st8.played });
+      observed.add(unit.el);
     }
     for (const loop of st8.loops) {
       if (!watcher) { loop.toggle(true); continue; }
-      loop.el.__unit = { loop: loop.toggle };
-      watcher.observe(loop.el);
+      attachObs(loop.el).loops.push(loop.toggle);
+      observed.add(loop.el);
     }
+    observed.forEach((el) => watcher.observe(el));
     state.set(host, st8);
   }
 

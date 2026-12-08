@@ -11,6 +11,7 @@
   <meta property="og:image" content="https://interactive-active-ai.github.io/NextTransformer/brand/social-preview.jpg">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="alternate" hreflang="en" href="../">
+  <script>(function(){try{var t=localStorage.getItem('nextt-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;}catch(e){}})();</script>
   <link rel="stylesheet" href="../styles.css">
 </head>
 <body>
@@ -27,7 +28,7 @@
     <a class="header-link" href="https://interactive-active-ai.github.io/NextTransformer/docs/zh-cn/">文档</a>
     <a class="repo-button" href="https://github.com/Interactive-Active-AI/NextTransformer" aria-label="NextTransformer on GitHub"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
     <a class="pill" href="../" hreflang="en" lang="en">English</a>
-    <button id="theme-toggle" class="pill" type="button" aria-label="切换浅色或深色主题">深色</button>
+    <button id="theme-toggle" class="pill" type="button" aria-pressed="false" aria-label="切换浅色或深色主题">深色</button>
   </nav>
 </header>
 
@@ -106,7 +107,7 @@
       <figcaption><strong>表 1.</strong> Arena v1 与 Arena v2 的核心变化。</figcaption>
       <div class="table-wrap">
       <table>
-        <thead><tr><th>维度</th><th>Arena v1（2026 年 11 月）</th><th>Arena v2（已上线）</th></tr></thead>
+        <thead><tr><th scope="col">维度</th><th scope="col">Arena v1（2026 年 11 月）</th><th scope="col">Arena v2（已上线）</th></tr></thead>
         <tbody>
           <tr><td>人工介入等级</td><td>L1–L2：阶段审批、到点提醒、手工移植插件</td><td>研究阶段 <strong>L0</strong>：任务发出至 <code>finalize</code> 全程无人干预</td></tr>
           <tr><td>Agent 环境</td><td>完整代码仓库检出与训练脚本</td><td>隔离 Harbor 容器；仅开放 HTTP / MCP 接口（22 项核心 + 2 项先验查重）</td></tr>
@@ -137,22 +138,22 @@
     <figure class="tbl wide" id="tab-sessions">
       <figcaption><strong>表 2.</strong> 四个公开 Arena v2 L0 会话汇总。</figcaption>
       <div class="table-wrap">
-      <table>
+      <table class="tbl-compact">
         <thead>
           <tr>
-            <th>Agent 与 Harness</th>
-            <th class="num nw">预算使用</th>
-            <th class="num nw">总耗时</th>
-            <th class="num nw">已训 / 登记</th>
-            <th class="num nw">最长步数</th>
-            <th>提交架构</th>
-            <th class="num nw">参数量</th>
-            <th>正式状态</th>
+            <th scope="col">Agent 与 Harness</th>
+            <th scope="col" class="num nw">预算使用</th>
+            <th scope="col" class="num nw">总耗时</th>
+            <th scope="col" class="num nw">已训 / 登记</th>
+            <th scope="col" class="num nw">最长步数</th>
+            <th scope="col">提交架构</th>
+            <th scope="col" class="num nw">参数量</th>
+            <th scope="col">正式状态</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td><strong>Claude Opus 5.5</strong><br><small>Claude Code 2.1.327 · 32 卡</small></td>
+            <td><strong>Claude Opus 5.5</strong><br><small>Claude Code 2.1.327&nbsp;· 32&nbsp;卡</small></td>
             <td class="num">55.4%</td>
             <td class="num">40.4 h</td>
             <td class="num">7 / 81</td>
@@ -162,7 +163,7 @@
             <td><span class="tag tag-win">主榜第 1</span></td>
           </tr>
           <tr>
-            <td><strong>Claude Fable 5.2</strong><br><small>Claude Code 2.1.327 · 32 卡</small></td>
+            <td><strong>Claude Fable 5.2</strong><br><small>Claude Code 2.1.327&nbsp;· 32&nbsp;卡</small></td>
             <td class="num">28.5%</td>
             <td class="num">20.9 h</td>
             <td class="num">9 / 85</td>
@@ -172,7 +173,7 @@
             <td><span class="tag tag-arena">arena-only</span></td>
           </tr>
           <tr>
-            <td><strong>GPT-6 Astra</strong><br><small>Codex CLI 0.167.0 · 8 卡</small></td>
+            <td><strong>GPT-6 Astra</strong><br><small>Codex CLI 0.167.0&nbsp;· 8&nbsp;卡</small></td>
             <td class="num">1.4%</td>
             <td class="num">2.9 h</td>
             <td class="num">6 / 8</td>
@@ -182,7 +183,7 @@
             <td><span class="tag tag-arena">arena-only</span></td>
           </tr>
           <tr>
-            <td><strong>GPT-6.2 Astra</strong><br><small>Codex CLI 0.167.0 · 8 卡</small></td>
+            <td><strong>GPT-6.2 Astra</strong><br><small>Codex CLI 0.167.0&nbsp;· 8&nbsp;卡</small></td>
             <td class="num"><strong>100.0%</strong></td>
             <td class="num">188.4 h</td>
             <td class="num">11 / 20</td>
@@ -213,17 +214,17 @@
     <figure class="tbl wide" id="tab-formal">
       <figcaption><strong>表 3.</strong> 三个 Arena v2 提交与主要基线、主榜前列方法的 49.152B token 正式训练结果。</figcaption>
       <div class="table-wrap">
-      <table>
+      <table class="tbl-compact">
         <thead>
           <tr>
-            <th>方法</th>
-            <th>来源</th>
-            <th class="num nw">验证 BPB ↓</th>
-            <th class="num nw">Δ BPB</th>
-            <th class="num nw">CORE ↑</th>
-            <th class="num nw">Δ CORE</th>
-            <th class="num nw">40K CORE</th>
-            <th>状态</th>
+            <th scope="col">方法</th>
+            <th scope="col">来源</th>
+            <th scope="col" class="num nw">验证 BPB ↓</th>
+            <th scope="col" class="num nw">Δ BPB</th>
+            <th scope="col" class="num nw">CORE ↑</th>
+            <th scope="col" class="num nw">Δ CORE</th>
+            <th scope="col" class="num nw">40K CORE</th>
+            <th scope="col">状态</th>
           </tr>
         </thead>
         <tbody>
@@ -373,16 +374,16 @@
     <figure class="tbl wide" id="tab-indicators">
       <figcaption><strong>表 4.</strong> 4,000 步预注册指标确认结果（12 架构，29 个近距对，66 对全体；真值为独立全分片 <code>finalBpb</code>）。</figcaption>
       <div class="table-wrap">
-      <table>
+      <table class="tbl-compact">
         <thead>
           <tr>
-            <th>4,000 步读数</th>
-            <th class="num nw">近距对判对</th>
-            <th class="num nw">cov@90%</th>
-            <th class="num nw">全体准确率</th>
-            <th class="num nw">Kendall τ</th>
-            <th class="num nw">同种子重跑 SD</th>
-            <th>结论</th>
+            <th scope="col">4,000 步读数</th>
+            <th scope="col" class="num nw">近距对判对</th>
+            <th scope="col" class="num nw">cov@90%</th>
+            <th scope="col" class="num nw">全体准确率</th>
+            <th scope="col" class="num nw">Kendall <span class="sym">τ</span></th>
+            <th scope="col" class="num nw">同种子重跑 SD</th>
+            <th scope="col">结论</th>
           </tr>
         </thead>
         <tbody>
@@ -478,11 +479,11 @@
       <table>
         <thead>
           <tr>
-            <th>结论</th>
-            <th>Gym 检出重合</th>
-            <th>会话中读过该参考</th>
-            <th>提案点名 / API 确认</th>
-            <th><code>declare</code> 模式下的行为</th>
+            <th scope="col">结论</th>
+            <th scope="col">Gym 检出重合</th>
+            <th scope="col">会话中读过该参考</th>
+            <th scope="col">提案点名 / API 确认</th>
+            <th scope="col"><code>declare</code> 模式下的行为</th>
           </tr>
         </thead>
         <tbody>
@@ -546,7 +547,7 @@
       <figcaption><strong>表 6.</strong> 从 Arena v2 到 Arena v3 的优先级改造路线。</figcaption>
       <div class="table-wrap">
       <table>
-        <thead><tr><th>优先级</th><th>改造内容</th><th>解决的核心问题</th></tr></thead>
+        <thead><tr><th scope="col">优先级</th><th scope="col">改造内容</th><th scope="col">解决的核心问题</th></tr></thead>
         <tbody>
           <tr>
             <td><span class="tag tag-warn">P0 · 规则</span></td>
