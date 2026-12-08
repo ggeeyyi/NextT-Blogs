@@ -485,7 +485,9 @@ html[lang^="zh"] .fig-body svg text.note { font-style: normal; }
 .theme-switching .fig-body,
 .theme-switching .table-wrap,
 .theme-switching .pill,
-.theme-switching .tag {
+.theme-switching .tag,
+.theme-switching .arch-inspector,
+.theme-switching .arch-col {
   transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
 }
 
@@ -507,4 +509,75 @@ html[lang^="zh"] .fig-body svg text.note { font-style: normal; }
 .cards.cards-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 760px) {
   .cards.cards-3 { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Figure 1 interactive trust-boundary inspector: clickable SVG nodes + warm Observatory detail card. */
+.fig-body svg .arch-node { cursor: pointer; outline: none; }
+.fig-body svg .arch-node .hit { cursor: pointer; }
+.fig-body svg .arch-node rect:first-of-type { transition: stroke-width 0.18s var(--ease), filter 0.18s var(--ease); }
+.fig-body svg .arch-node:hover rect:first-of-type {
+  filter: drop-shadow(0 3px 8px color-mix(in srgb, var(--ink-strong) 12%, transparent));
+}
+.fig-body svg .arch-node.is-selected rect:first-of-type {
+  stroke-width: 2.35;
+  filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--blue) 24%, transparent));
+}
+.fig-body svg .arch-node:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.fig-body svg .arch-node:focus-visible rect:first-of-type { stroke: var(--blue); stroke-width: 2.4; }
+
+.arch-inspector {
+  margin: 12px 2px 4px; padding: 14px 16px 13px; border: 1px solid var(--card-line); border-radius: 12px;
+  background: var(--card-bg); color: var(--ink-soft);
+}
+.arch-inspector.is-switching,
+.arch-inspector.is-updating,
+.arch-inspector.is-fresh,
+.arch-inspector.is-anim { animation: arch-swap 0.22s var(--ease); }
+@keyframes arch-swap {
+  from { opacity: 0.45; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.arch-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; }
+.arch-badge {
+  display: inline-flex; align-items: center; gap: 5px; padding: 0.1rem 0.6rem; border-radius: 999px;
+  font-size: 11.5px; font-weight: 650; line-height: 1.5; letter-spacing: 0.2px; white-space: nowrap;
+  border: 1px solid var(--line-cool); background: var(--surface); color: var(--ink-soft);
+}
+.arch-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.arch-badge.is-research { background: var(--blue-soft); border-color: var(--blue-line); color: var(--tag-win-ink); }
+.arch-badge.is-formal { background: var(--rose-soft); border-color: var(--rose-line); color: var(--tag-warn-ink); }
+.arch-title { color: var(--ink-strong); font-size: 15px; font-weight: 650; line-height: 1.35; }
+.arch-hint { margin-left: auto; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.arch-role { margin: 0 0 11px; color: var(--ink); font-size: 13.5px; line-height: 1.6; }
+.arch-cols {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px;
+  padding-top: 10px; border-top: 1px solid var(--hair);
+}
+.arch-col {
+  min-width: 0; padding: 9px 12px 8px; border-radius: 9px; border: 1px solid var(--hair); background: var(--surface);
+}
+.arch-col-ok { border-color: var(--blue-line); background: color-mix(in srgb, var(--blue-soft) 52%, var(--surface)); }
+.arch-col-no { border-color: var(--rose-line); background: color-mix(in srgb, var(--rose-soft) 52%, var(--surface)); }
+.arch-col-label {
+  margin-bottom: 5px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.4px; line-height: 1.4;
+}
+html[lang="en"] .arch-col-label { text-transform: uppercase; }
+.arch-col-ok .arch-col-label { color: var(--tag-win-ink); }
+.arch-col-no .arch-col-label { color: var(--tag-warn-ink); }
+.arch-col ul { margin: 0; padding-left: 1.1rem; font-size: 13px; line-height: 1.55; color: var(--ink-soft); }
+.arch-col li { margin-block: 0.22rem; }
+.arch-col-ok li::marker { color: var(--blue); }
+.arch-col-no li::marker { color: var(--rose); }
+@media (max-width: 640px) {
+  .arch-inspector { padding: 12px 12px 11px; }
+  .arch-hint { margin-left: 0; flex-basis: 100%; font-size: 11.5px; }
+  .arch-cols { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arch-inspector, .arch-inspector * { animation: none; transition: none; }
+  .fig-body svg .arch-node rect:first-of-type { transition: none; }
+}
+@media print {
+  .arch-hint { display: none; }
+  .arch-inspector { break-inside: avoid; box-shadow: none; }
 }

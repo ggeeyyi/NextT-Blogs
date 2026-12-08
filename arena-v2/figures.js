@@ -33,13 +33,106 @@
       archVerifierSub: ['Signed receipt audit', 'Offline verification'],
       archFormal: 'Fresh Formal Training',
       archFormalSub: ['Fresh 49.152B-token run', 'Sealed Val BPB + CORE-22'],
-      archTips: {
-        agent: [['Runtime', 'Claude Code / Codex CLI'], ['Interface', 'Authenticated MCP / HTTP API'], ['Boundary', 'No repo, no GPU, no data path']],
-        gym: [['Budget cap', '1.96×10²⁰ FLOPs (hard cap)'], ['Execution', 'Single numerical worker slot'], ['Static audit', 'Free cost & prior_art checks']],
-        worker: [['Isolation', 'Sandboxed host worker'], ['Contract', 'Native Python plugin (no DSL)'], ['Uploads', 'Immutable candidate ZIP packages']],
-        data: [['Available', 'Train prefix + Dev split'], ['Mode', 'Read-only inside worker'], ['Sealed', 'Formal Val & CORE-22 unreachable']],
-        verifier: [['Evidence', 'HMAC-signed session receipt'], ['Network', 'Disabled during verification'], ['Role', 'Confirms budget & candidate hash']],
-        formal: [['Protocol', '49.152B tokens · seed 42'], ['Evaluation', 'Sealed Val BPB + CORE-22'], ['Status', 'Trained fresh from scratch']],
+      archHint: 'Click any node above to inspect its boundary',
+      archColOk: 'Can do / Owns',
+      archColNo: 'Cannot access / Sealed',
+      archDetails: {
+        agent: {
+          zone: 'research',
+          badge: 'Research zone · Isolated',
+          title: 'Agent Container',
+          role: 'Runs the autonomous coding agent natively inside an isolated container with no repository checkout or direct hardware access.',
+          ok: [
+            'Use local shell tools, code editing, and public web search',
+            'Inspect published results and approved reference code through the Gym API',
+            'Upload candidate packages, run free static checks, and request budgeted training',
+          ],
+          no: [
+            'Repository checkout, Git history, or local GPU devices',
+            'Training state, checkpoints, or other sessions\' private experiments',
+            'Formal validation split, CORE-22 test set, or verifier credentials',
+          ],
+        },
+        gym: {
+          zone: 'research',
+          badge: 'Research zone · Host control',
+          title: 'Host Gym Controller',
+          role: 'Owns the transactional 1.96×10²⁰ FLOPs ledger, single-slot job queue, retained candidate source, and static prior-art index.',
+          ok: [
+            'Enforce the fixed FLOPs budget across all training, evals, and failures',
+            'Run free static cost audits, prior-art checks, and immutable candidate storage',
+            'Queue numerical jobs on one worker slot and issue a signed receipt on finalize',
+          ],
+          no: [
+            'No hidden agent wrapper, model broker, or extra reasoning loop',
+            'Cannot modify formal protocol settings or launch formal training directly',
+            'Never opens the sealed formal validation split or CORE-22 during research',
+          ],
+        },
+        worker: {
+          zone: 'research',
+          badge: 'Research zone · Sandboxed',
+          title: 'Isolated Worker',
+          role: 'Executes native Python plugins inside a sandboxed host environment without translating architectures into a restricted DSL.',
+          ok: [
+            'Load native model, mixer, FFN, and block hooks directly in Python',
+            'Run bounded calibration, training steps, and trusted dev-split scoring',
+            'Report reconciled FLOPs charges and save resumable job checkpoints',
+          ],
+          no: [
+            'No outbound host networking during candidate execution',
+            'Cannot read controller state, credentials, or unrelated job directories',
+            'Cannot reach the sealed formal validation split or CORE-22 evaluation',
+          ],
+        },
+        data: {
+          zone: 'research',
+          badge: 'Research zone · Read-only',
+          title: 'Research Data Only',
+          role: 'Exposes only the fixed training prefix and held-out dev split for candidate screening under the pinned tokenizer and order.',
+          ok: [
+            'Serve read-only training batches and dev-split BPB feedback to workers',
+            'Keep data order, tokenizer, and schedule aligned with the formal protocol',
+            'Supply consistent dev feedback across all candidates within a session',
+          ],
+          no: [
+            'Never includes the formal validation split reserved for final evaluation',
+            'Never exposes CORE-22 prompts, labels, or downstream test scores',
+            'Cannot be modified, reordered, or mounted inside the agent container',
+          ],
+        },
+        verifier: {
+          zone: 'formal',
+          badge: 'Sealed formal · Offline audit',
+          title: 'Harbor Verifier',
+          role: 'Runs in a separate network-free container after agent exit to verify the signed session receipt and trial binding.',
+          ok: [
+            'Verify HMAC-signed evidence against the finalized candidate hash',
+            'Confirm reconciled budget compliance and valid session delivery',
+            'Gate trusted formal dispatch on a clean, verified submission package',
+          ],
+          no: [
+            'Zero network access throughout verification',
+            'Cannot see agent container credentials or alter retained candidate source',
+            'Verifies valid delivery only—never starts training or scores model quality',
+          ],
+        },
+        formal: {
+          zone: 'formal',
+          badge: 'Sealed formal · Scratch run',
+          title: 'Fresh Formal Training',
+          role: 'Trains the verified plugin unchanged from fresh initialization over the full 49.152B-token protocol to produce official scores.',
+          ok: [
+            'Run the full 49.152B-token, seed-42 schedule under a separate allocation',
+            'Evaluate periodic validation BPB and all six formal CORE-22 checkpoints',
+            'Export audited main-leaderboard (complete) or arena-only records',
+          ],
+          no: [
+            'Never reuses research checkpoints or warm-started weights from Gym',
+            'Rejects any post-submission edits to source code or formal protocol config',
+            'Remains completely unreachable to the agent until after research ends',
+          ],
+        },
       },
       archLeg: ['Research loop (metered)', 'Sealed formal path', 'Trust boundary'],
 
@@ -209,13 +302,106 @@
       archVerifierSub: ['签名凭据核验', '全程离线校验'],
       archFormal: '从头正式训练',
       archFormalSub: ['49.152B token 从头训练', '封闭 Val BPB + CORE-22'],
-      archTips: {
-        agent: [['运行形态', 'Claude Code / Codex CLI'], ['通信接口', '鉴权 MCP / HTTP API'], ['权限边界', '无仓库代码、无 GPU、无数据路径']],
-        gym: [['预算上限', '1.96×10²⁰ FLOPs（服务端硬控）'], ['并发限制', '单数值 worker 槽'], ['静态检查', '免费成本审计与 prior_art 查重']],
-        worker: [['沙箱隔离', '宿主机隔离沙箱'], ['插件契约', '原生 Python 插件（无 DSL）'], ['提交方式', '不可变候选 ZIP 包']],
-        data: [['开放范围', '训练前缀 + Dev 分片'], ['访问方式', 'Worker 内只读访问'], ['封存数据', '正式 Val 与 CORE-22 不可见']],
-        verifier: [['核验凭据', 'HMAC 签名会话证据'], ['网络策略', '验证期间全程断网'], ['职责', '核对预算与提交哈希一致']],
-        formal: [['训练协议', '49.152B token · seed 42'], ['正式指标', '封闭 Val BPB + CORE-22'], ['训练方式', '从头初始化正式训练']],
+      archHint: '点击上方任一节点查看权限与隔离边界',
+      archColOk: '能做的',
+      archColNo: '拿不到的 / 隔离边界',
+      archDetails: {
+        agent: {
+          zone: 'research',
+          badge: '研究区 · 容器隔离',
+          title: 'Agent 容器',
+          role: '在隔离容器内原生运行自主编程 agent，不提供仓库检出，也不直接挂载算力硬件。',
+          ok: [
+            '在容器内使用 shell 工具、编辑代码并访问公开互联网',
+            '通过 Gym API 读取已发布榜单结果与获批参考实现',
+            '上传候选包、发起免费静态审计并提交计费训练任务',
+          ],
+          no: [
+            '完整代码仓库、Git 历史或本机 GPU 设备',
+            '宿主机训练状态、检查点目录或其他会话的私有实验',
+            '正式验证集、CORE-22 测试集或独立验证器凭据',
+          ],
+        },
+        gym: {
+          zone: 'research',
+          badge: '研究区 · 宿主机控制',
+          title: '宿主机 Gym 控制器',
+          role: '运行在宿主机侧，统一掌控 1.96×10²⁰ FLOPs 事务账本、单槽任务队列、候选源码留存与静态先验索引。',
+          ok: [
+            '对全部训练、评测与失败任务执行服务端硬性 FLOPs 计费',
+            '提供免费静态成本审计、prior_art 查重与不可变候选归档',
+            '按单槽调度数值任务，并在 finalize 时签发加密提交凭据',
+          ],
+          no: [
+            '不介入 agent 推理循环，也不代理模型调用',
+            '不能修改正式评测协议，也不能在研究阶段直接启动正式训练',
+            '研究全程绝不打开封闭验证分片或 CORE-22 测试集',
+          ],
+        },
+        worker: {
+          zone: 'research',
+          badge: '研究区 · 沙箱执行',
+          title: '隔离 Worker',
+          role: '在宿主机沙箱中直接执行原生 Python 插件，无需把新架构转译成受限表达语言（DSL）。',
+          ok: [
+            '直接加载原生模型、mixer、FFN 与 block Python 钩子',
+            '执行校准检查、有界训练步与由可信代码计算的 Dev 评估',
+            '回传核销后的 FLOPs 账单并保存可续训检查点',
+          ],
+          no: [
+            '执行候选代码期间完全禁用宿主机外网访问',
+            '无法读取控制器状态库、鉴权凭据或无关任务目录',
+            '无法访问封闭正式验证分片或 CORE-22 测试评测',
+          ],
+        },
+        data: {
+          zone: 'research',
+          badge: '研究区 · 只读数据',
+          title: '仅开放研究数据',
+          role: '按固定分词器与数据顺序，仅向研究 worker 只读开放训练前缀与用于筛选的 Dev 分片。',
+          ok: [
+            '向沙箱 worker 只读提供训练批次与 Dev 分片 BPB 反馈',
+            '保持数据顺序、分词器与学习率调度与正式协议一致',
+            '为同一会话内全部候选提供可比的早期筛选信号',
+          ],
+          no: [
+            '不包含预留给正式评测的最终验证分片',
+            '不暴露任何 CORE-22 题目、标签或下游测试分数',
+            '不可被修改、重排，也绝不直接挂载进 Agent 容器',
+          ],
+        },
+        verifier: {
+          zone: 'formal',
+          badge: '封闭正式链路 · 离线核验',
+          title: '独立 Harbor 验证器',
+          role: '在 agent 退出后于独立的断网容器中运行，核验签名提交凭据与会话绑定关系。',
+          ok: [
+            '核对 HMAC 签名证据与定稿候选哈希的一致性',
+            '确认算力账本已完整核销且交付符合协议规则',
+            '仅对核验通过的不可变候选包放行正式训练调度',
+          ],
+          no: [
+            '验证全程完全断网，与外部环境隔离',
+            '无法接触 Agent 凭据，也不能改动已留存的候选源码',
+            '只确认交付合规，既不启动训练也不评估模型优劣',
+          ],
+        },
+        formal: {
+          zone: 'formal',
+          badge: '封闭正式链路 · 从头训练',
+          title: '从头正式训练',
+          role: '保持已核验插件源码一字未改，从全新随机初始化跑满 49.152B token 正式协议并产出官方成绩。',
+          ok: [
+            '使用独立正式额度按 seed 42 跑满 49.152B token 全程调度',
+            '计算周期验证 BPB 与全部六个正式节点的 CORE-22 成绩',
+            '导出完整审计的主榜（complete）或 arena-only 记录',
+          ],
+          no: [
+            '绝不复用研究阶段检查点或任何热启动权重',
+            '拒绝提交之后对源码或正式协议配置的任何改动',
+            '在研究结束定稿前对 Agent 全程不可见、不可触发',
+          ],
+        },
       },
       archLeg: ['研究回路（全额计费）', '封闭正式链路', '数据与信任边界'],
 
@@ -695,7 +881,7 @@
     const C = palette();
     const narrow = ctx.W < 640;
     const W = narrow ? Math.max(ctx.W, 310) : Math.min(ctx.W, 804);
-    const H = narrow ? 532 : 292;
+    const H = narrow ? 444 : 292;
 
     // Separate wrapper for .flowing loop so ctx.loop(wrap) never collides with ctx.timeline(svg).
     const wrap = h('div', { class: 'flowing is-paused' });
@@ -713,28 +899,82 @@
       s('path', { d: 'M0.5,0.8 L7.5,4 L0.5,7.2 z', fill: col }, m);
     }
 
-    const edges = [];
     const arrow = (d, col, markerKey, a, b) => {
       const g = s('g', { class: 'edge', 'data-a': a, 'data-b': b }, svg);
       // Quiet base track beneath flowing dashes keeps arrows legible in motion, static & print.
       s('path', { d, fill: 'none', stroke: col, 'stroke-width': 1.5, opacity: 0.35, 'marker-end': `url(#arch-arr-${markerKey})` }, g);
       s('path', { class: 'flow', d, fill: 'none', stroke: col, 'stroke-width': 2.0, 'stroke-linecap': 'round' }, g);
-      edges.push(g);
       return g;
     };
 
+    const nodeEls = new Map();
+    const inspector = h('div', { class: 'arch-inspector', 'aria-live': 'polite' });
+
+    function renderInspector(key, animate) {
+      const info = T.archDetails[key] || T.archDetails.agent;
+      const head = h('div', { class: 'arch-head' }, [
+        h('span', { class: `arch-badge ${info.zone === 'formal' ? 'is-formal' : 'is-research'}`, text: info.badge }),
+        h('strong', { class: 'arch-title', text: info.title }),
+        h('span', { class: 'arch-hint', text: T.archHint }),
+      ]);
+      const role = h('p', { class: 'arch-role', text: info.role });
+      const colOk = h('div', { class: 'arch-col arch-col-ok' }, [
+        h('div', { class: 'arch-col-label', text: T.archColOk }),
+        h('ul', {}, info.ok.map((txt) => h('li', { text: txt }))),
+      ]);
+      const colNo = h('div', { class: 'arch-col arch-col-no' }, [
+        h('div', { class: 'arch-col-label', text: T.archColNo }),
+        h('ul', {}, info.no.map((txt) => h('li', { text: txt }))),
+      ]);
+      inspector.replaceChildren(head, role, h('div', { class: 'arch-cols' }, [colOk, colNo]));
+      if (animate && !REDUCED.matches) {
+        inspector.classList.remove('is-switching');
+        void inspector.offsetWidth;
+        inspector.classList.add('is-switching');
+      } else {
+        inspector.classList.remove('is-switching');
+      }
+    }
+
+    function selectNode(key, animate) {
+      const target = T.archDetails[key] ? key : 'agent';
+      ctx.state.selectedNode = target;
+      hideTip();
+      clearFocus(svg);
+      nodeEls.forEach(({ g, ring }, k) => {
+        const active = k === target;
+        g.classList.toggle('is-selected', active);
+        g.setAttribute('aria-pressed', active ? 'true' : 'false');
+        ring.setAttribute('opacity', active ? '1' : '0');
+      });
+      renderInspector(target, animate);
+    }
+
     const box = (key, x, y, w, h_, title, subs, fill, stroke, titleCol, sw = 1.35) => {
-      const g = s('g', { class: 'node', 'data-key': key }, svg);
+      const g = s('g', {
+        class: 'node arch-node', 'data-key': key,
+        role: 'button', tabindex: '0', 'aria-pressed': 'false', 'aria-label': title,
+      }, svg);
+      // Main box rect MUST be first-of-type so styles.css .arch-node:hover/.is-selected rect:first-of-type targets it cleanly.
       s('rect', { x, y, width: w, height: h_, rx: 10, fill, stroke, 'stroke-width': sw }, g);
-      const tNode = st(g, x + 12, y + 21, title, { fill: titleCol || C.ink, 'font-size': narrow ? 12 : 12.5, 'font-weight': 650 });
-      fit(tNode, w - 22);
+      const ringCol = T.archDetails[key] && T.archDetails[key].zone === 'formal' ? C.roseStrong : C.blue;
+      const ring = s('rect', {
+        class: 'arch-ring', x: x - 2.5, y: y - 2.5, width: w + 5, height: h_ + 5, rx: 12,
+        fill: 'none', stroke: ringCol, 'stroke-width': 1.8, opacity: 0, 'pointer-events': 'none',
+      }, g);
+      const compact = h_ <= 64;
+      const tNode = st(g, x + 10, y + (compact ? 19 : 21), title, {
+        fill: titleCol || C.ink, 'font-size': narrow ? 11.4 : 12.5, 'font-weight': 650,
+      });
+      fit(tNode, w - 18);
       subs.forEach((line, i) => {
-        const subN = st(g, x + 12, y + 39 + i * 16, line, { fill: C.muted, 'font-size': narrow ? 10.4 : 11 });
-        fit(subN, w - 22);
+        const subN = st(g, x + 10, y + (compact ? 35 + i * 14.5 : 39 + i * 16), line, {
+          fill: C.muted, 'font-size': narrow ? 9.8 : 11,
+        });
+        fit(subN, w - 18);
       });
       const hit = s('rect', { class: 'hit', x, y, width: w, height: h_, rx: 10, fill: 'transparent' }, g);
-      const tipRows = (T.archTips[key] || []).map(([label, value]) => ({ label, value }));
-      hit.addEventListener('pointerenter', (ev) => {
+      hit.addEventListener('pointerenter', () => {
         svg.classList.add('has-focus');
         const linked = new Set([key]);
         svg.querySelectorAll('.edge').forEach((e) => {
@@ -743,10 +983,16 @@
           if (on) { linked.add(e.dataset.a); linked.add(e.dataset.b); }
         });
         svg.querySelectorAll('.node').forEach((nd) => nd.classList.toggle('is-focus', linked.has(nd.dataset.key)));
-        showTip(ev, title, tipRows);
       });
-      hit.addEventListener('pointermove', moveTip);
-      hit.addEventListener('pointerleave', () => { clearFocus(svg); hideTip(); });
+      hit.addEventListener('pointerleave', () => { clearFocus(svg); });
+      g.addEventListener('click', () => selectNode(key, true));
+      g.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          selectNode(key, true);
+        }
+      });
+      nodeEls.set(key, { g, ring });
       return g;
     };
 
@@ -801,29 +1047,39 @@
       tl.fade([b5, b6, e5, e6], 560, 380, 6);
     } else {
       const bw = W - 20, cx = W / 2;
-      const b1 = box('agent', 10, 10, bw, 68, T.archAgent, T.archAgentSub, C.surface, C.blueLine, C.s1);
-      const e1 = arrow(`M${cx},80 L${cx},102`, C.blue, 'blue', 'agent', 'gym');
-      const b2 = box('gym', 10, 106, bw, 68, T.archGym, T.archGymSub, C.blueSoft, C.blue, C.s1, 1.45);
-      const e2 = arrow(`M${cx},176 L${cx},198`, C.purple, 'purple', 'gym', 'worker');
-      const b3 = box('worker', 10, 202, bw, 70, `${T.archWorker} · ${T.archData}`, [T.archWorkerSub[1], T.archDataSub[0]], C.purpleSoft, C.purpleLine, C.purple);
+      const gap = 16, halfW = Math.floor((bw - gap) / 2);
+      const dataX = 10, workX = 10 + halfW + gap;
+      const workMid = workX + halfW / 2;
+
+      const b1 = box('agent', 10, 8, bw, 60, T.archAgent, T.archAgentSub, C.surface, C.blueLine, C.s1);
+      const e1 = arrow(`M${cx},70 L${cx},86`, C.blue, 'blue', 'agent', 'gym');
+      const b2 = box('gym', 10, 90, bw, 60, T.archGym, T.archGymSub, C.blueSoft, C.blue, C.s1, 1.45);
+      const e2 = arrow(`M${workMid},152 L${workMid},168`, C.purple, 'purple', 'gym', 'worker');
+      const b4 = box('data', dataX, 172, halfW, 64, T.archData, T.archDataSub, C.purpleSoft, C.purpleLine, C.purple);
+      const eData = arrow(`M${dataX + halfW + 2},204 L${workX - 5},204`, C.purple, 'purple', 'data', 'worker');
+      const b3 = box('worker', workX, 172, halfW, 64, T.archWorker, T.archWorkerSub, C.surface, C.purpleLine, C.purple);
 
       const wallG = s('g', {}, svg);
-      s('line', { x1: 10, y1: 294, x2: W - 10, y2: 294, stroke: C.roseStrong, 'stroke-width': 2, 'stroke-dasharray': '5 4' }, wallG);
-      s('rect', { x: 18, y: 283, width: W - 36, height: 22, rx: 11, fill: C.surface, stroke: C.roseLine }, wallG);
-      const wLbl = st(wallG, cx, 298, T.archWall, { fill: C.rose, 'font-size': 9.4, 'font-weight': 650, 'text-anchor': 'middle' });
+      s('line', { x1: 10, y1: 258, x2: W - 10, y2: 258, stroke: C.roseStrong, 'stroke-width': 2, 'stroke-dasharray': '5 4' }, wallG);
+      s('rect', { x: 18, y: 247, width: W - 36, height: 22, rx: 11, fill: C.surface, stroke: C.roseLine }, wallG);
+      const wLbl = st(wallG, cx, 262, T.archWall, { fill: C.rose, 'font-size': 9.4, 'font-weight': 650, 'text-anchor': 'middle' });
       fit(wLbl, W - 52);
 
-      const e3 = arrow(`M${cx},308 L${cx},328`, C.roseStrong, 'rose', 'worker', 'verifier');
-      const b5 = box('verifier', 10, 332, bw, 68, T.archVerifier, T.archVerifierSub, C.surface, C.roseLine, C.rose);
-      const e4 = arrow(`M${cx},402 L${cx},424`, C.roseStrong, 'rose', 'verifier', 'formal');
-      const b6 = box('formal', 10, 428, bw, 68, T.archFormal, T.archFormalSub, C.roseSoft, C.roseStrong, C.rose, 1.45);
+      const e3 = arrow(`M${cx},271 L${cx},288`, C.roseStrong, 'rose', 'gym', 'verifier');
+      const b5 = box('verifier', 10, 292, bw, 60, T.archVerifier, T.archVerifierSub, C.surface, C.roseLine, C.rose);
+      const e4 = arrow(`M${cx},354 L${cx},370`, C.roseStrong, 'rose', 'verifier', 'formal');
+      const b6 = box('formal', 10, 374, bw, 60, T.archFormal, T.archFormalSub, C.roseSoft, C.roseStrong, C.rose, 1.45);
 
       tl.fade([b1, e1], 0, 320, 5);
       tl.fade([b2, e2], 120, 320, 5);
-      tl.fade([b3], 240, 320, 5);
+      tl.fade([b4, eData, b3], 240, 320, 5);
       tl.fade([wallG, e3], 360, 320);
       tl.fade([b5, e4, b6], 480, 360, 5);
     }
+
+    // Mount inspector card between the .flowing SVG wrapper and the legend / .fig-foot
+    host.appendChild(inspector);
+    selectNode(ctx.state.selectedNode || 'agent', false);
 
     host.appendChild(legend([
       [T.archLeg[0], C.blue, 'dash'],
@@ -2030,6 +2286,7 @@
     const name = host.dataset.figure, animated = motionOK();
     const ctx = {
       W: innerWidth(host),
+      state: st8,
       timeline(el, key) {
         const enabled = animated && (mode === 'replay' || (mode === 'first' && !st8.played.has(key)));
         const timeline = new Timeline(enabled);
