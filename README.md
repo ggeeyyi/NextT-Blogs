@@ -5,6 +5,7 @@ Pages at <https://interactive-active-ai.github.io/NextT-Blogs/>.
 
 | Post | English | Chinese |
 | --- | --- | --- |
+| Inside Arena v2: Autonomous Architecture Research, First Results, and What Broke (Arena v2, December 2026) | [`arena-v2/`](arena-v2/) | [`arena-v2/zh/`](arena-v2/zh/) |
 | How Opus Found AttnRes-Canon: The Discovery Trace of an Architecture Search (Arena v1, November 2026) | [`attnres-canon/`](attnres-canon/) | [`attnres-canon/zh/`](attnres-canon/zh/) |
 
 The AttnRes-Canon post comes with a research trace, the session behind it on one time axis:

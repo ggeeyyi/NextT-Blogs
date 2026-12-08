@@ -21,6 +21,7 @@
       display: block; padding: 24px 28px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
       box-shadow: var(--card-shadow); transition: transform 0.25s ease, box-shadow 0.25s ease;
     }
+    .post-card + .post-card { margin-top: 18px; }
     .post-card:hover { transform: translateY(-3px); box-shadow: 0 14px 34px #74638C14; }
     .post-card .kicker { margin: 0; color: var(--rose); font-size: 11px; font-weight: 600; letter-spacing: 1.3px; text-transform: uppercase; }
     .post-card h2 { margin: 10px 0 0; font-size: 23px; line-height: 1.35; font-weight: 600; letter-spacing: -0.3px; }
@@ -64,6 +65,16 @@
 
   <section class="posts" aria-label="Posts">
     <p class="eyebrow">01 / Posts</p>
+    <article class="post-card">
+      <p class="kicker">Arena v2 · December 2026</p>
+      <h2><a href="arena-v2/">Inside Arena v2: Autonomous Architecture Research, First Results, and What Broke</a></h2>
+      <h2 lang="zh-CN"><a href="arena-v2/zh/">走进 Arena v2：全自主架构研究的设计、首批实验结果与暴露的问题</a></h2>
+      <p class="summary">Arena v2 moved architecture research to fully autonomous L0 sessions inside NextT-Gym. Across four published sessions, Claude Opus 5.5's Hydra reached #1 on the leaderboard (37.04 CORE, 0.6577 validation BPB)—and auditing the runs uncovered five structural flaws in metrics, proxies, pricing incentives, prior-art verification and ledger friction.</p>
+      <ul class="langs">
+        <li><a class="pill" href="arena-v2/" hreflang="en">English</a></li>
+        <li><a class="pill" href="arena-v2/zh/" hreflang="zh-CN" lang="zh-CN">中文</a></li>
+      </ul>
+    </article>
     <article class="post-card">
       <p class="kicker">Arena v1 · November 2026</p>
       <h2><a href="attnres-canon/">How Opus Found AttnRes-Canon: The Discovery Trace of an Architecture Search</a></h2>

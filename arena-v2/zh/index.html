@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>走进 Arena v2：全自主架构研究的设计、首批实验结果与暴露的问题</title>
+  <meta name="description" content="Arena v2 通过 NextT-Gym 将 Transformer 架构研究端到端交给全自主 agent。Claude Opus 5.5 找到的 Hydra 登上主榜第一，同时对会话的深度审计也暴露出评测基准本身的五个结构性问题。">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="走进 Arena v2：全自主架构研究的设计、首批实验结果与暴露的问题">
+  <meta property="og:description" content="回顾 NextTransformer Arena v2 的设计、首批四个 L0 全自主会话的实验结果，以及我们在代理信号、搜索坍缩、先验查重与自由度审计中发现的五个核心问题。">
+  <meta property="og:image" content="https://interactive-active-ai.github.io/NextTransformer/brand/social-preview.jpg">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="alternate" hreflang="en" href="../">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+<div class="dream-sky" aria-hidden="true"><i></i><i></i><span>✦</span><span>✧</span><span>✦</span></div>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <div class="brand-cluster">
+    <a class="brand" href="https://interactive-active-ai.github.io/NextTransformer/" aria-label="NextTransformer Observatory"><span class="brand-mark" aria-hidden="true">N<span>↗</span></span><b>NextTransformer</b></a>
+    <a class="iaai-brand" href="https://github.com/Interactive-Active-AI" aria-label="IAAI · Interactive &amp; Active AI"><img src="../assets/iaai.png" width="34" height="34" alt="IAAI logo"><b>IAAI</b><span>Interactive <i>&amp;</i> Active AI</span></a>
+  </div>
+  <nav class="header-actions" aria-label="站点链接">
+    <a class="header-link" href="../../">Blog</a>
+    <a class="header-link" href="https://interactive-active-ai.github.io/NextTransformer/">Observatory</a>
+    <a class="header-link" href="https://interactive-active-ai.github.io/NextTransformer/docs/zh-cn/">文档</a>
+    <a class="repo-button" href="https://github.com/Interactive-Active-AI/NextTransformer" aria-label="NextTransformer on GitHub"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+    <a class="pill" href="../" hreflang="en" lang="en">English</a>
+    <button id="theme-toggle" class="pill" type="button" aria-label="切换浅色或深色主题">深色</button>
+  </nav>
+</header>
+
+<div class="page">
+<nav class="rail" aria-label="章节导航">
+  <div class="rail-title">本文内容</div>
+  <ol>
+    <li><a href="#s1"><span>01</span>Arena v2 设计</a></li>
+    <li><a href="#s2"><span>02</span>首批实验结果</a></li>
+    <li class="sub"><a href="#s2-1">四个 L0 会话</a></li>
+    <li class="sub"><a href="#s2-2">正式完整训练</a></li>
+    <li><a href="#s3"><span>03</span>暴露的问题</a></li>
+    <li class="sub"><a href="#s3-1">口径与噪声</a></li>
+    <li class="sub"><a href="#s3-2">代理信号失效</a></li>
+    <li class="sub"><a href="#s3-3">搜索坍缩</a></li>
+    <li class="sub"><a href="#s3-4">先验查重</a></li>
+    <li class="sub"><a href="#s3-5">自由度与漏洞</a></li>
+    <li><a href="#s4"><span>04</span>迈向 Arena v3</a></li>
+  </ol>
+</nav>
+
+<main id="top">
+<article>
+  <header class="post-head">
+    <p class="eyebrow">NextTransformer Blog / Arena v2</p>
+    <h1>走进 Arena v2<span class="sr">：</span><em>全自主架构研究的设计、首批实验结果与暴露的问题</em></h1>
+    <p class="post-meta"><span>葛羿</span><span>2026 年 12 月</span><span>约 14 分钟阅读</span></p>
+  </header>
+
+  <div class="abstract">
+    <div class="abstract-label">摘要</div>
+    <p>上一篇 <a href="../../attnres-canon/zh/">Arena v1 博客</a>证明，在人负责审批阶段、盯控预算并手工移植插件的前提下，AI agent 已经能找到登上排行榜第一的架构（AttnRes-Canon）。<strong>Arena v2 彻底拿掉了研究阶段的人工干预（L0）：</strong>agent 在隔离容器中通过计费研究环境 NextT-Gym 自主开展实验，手握固定的 1.96×10²⁰ FLOPs 算力额度，而正式验证分片与 CORE-22 全程封闭。在首批四个公开的 L0 全自主会话中，有三个提交进入了完整的 49.152B token 正式训练，其中 Claude Opus 5.5 设计的 <strong>Hydra</strong> 登上主榜第一（48 个主榜运行中 <strong>CORE 37.04</strong>、<strong>验证 BPB 0.6577</strong>）。但对这些会话的深度审计同样暴露出 Arena v2 自身的五个环环相扣的问题：排名口径冲突与单种子噪声、深陷噪声底的短前缀代理信号、100% 押注已有 SOTA 叠加“免费查表”的搜索坍缩、完全依赖自述的先验盲区（为此我们在 Gym 侧实现了静态 <code>prior_art</code> 查重），以及算子账本摩擦与两处计费漏洞。本文完整梳理 Arena v2 的设计、首批结果，以及推动 Arena v3 演进的一手证据。</p>
+  </div>
+
+  <nav class="toc" aria-label="本文内容">
+    <div class="toc-title">本文内容</div>
+    <ol>
+      <li><a href="#s1">Arena v2 设计：从人工分阶段审批到全自主研究环境</a></li>
+      <li><a href="#s2">首批全自主会话与正式训练结果</a></li>
+      <li class="sub"><a href="#s2-1">2.1 四个公开的 L0 全自主会话</a></li>
+      <li class="sub"><a href="#s2-2">2.2 完整 49.152B Token 正式训练结果</a></li>
+      <li><a href="#s3">Arena v2 暴露的五个核心问题</a></li>
+      <li class="sub"><a href="#s3-1">3.1 规则与指标缺口：BPB 与 CORE 错位、单种子噪声与事后精选</a></li>
+      <li class="sub"><a href="#s3-2">3.2 代理信号失效——以及 397 任务指标挖掘实验的真实结论</a></li>
+      <li class="sub"><a href="#s3-3">3.3 搜索坍缩与定价激励：223/223 叠加 SOTA 与“免费查表”吸引子</a></li>
+      <li class="sub"><a href="#s3-4">3.4 先验盲区——以及 Gym 侧静态查重机制的落地</a></li>
+      <li class="sub"><a href="#s3-5">3.5 自由度与摩擦——以及合约里的两处漏洞</a></li>
+      <li><a href="#s4">总结与展望：Arena v3 的改进路线</a></li>
+    </ol>
+  </nav>
+
+  <!-- 1 -->
+  <section id="s1">
+    <p class="eyebrow">01 / 设计</p>
+    <h2>Arena v2 设计：从人工分阶段审批到全自主研究环境</h2>
+
+    <p>在 Arena v1 中，Claude Opus 5.5 找到了 AttnRes-Canon，但阶段审批、到点催促、算力看护与插件移植仍由人兜底。Arena v2 要回答一个更纯粹的问题：<strong>如果把正式评测彻底封死，只交给 agent 一笔固定 FLOPs 预算和一套原生插件接口，然后让人完全离场，会发生什么？</strong></p>
+
+    <p>Arena v2 及其宿主机服务 <strong>NextT-Gym</strong> 建立在四项设计之上：</p>
+
+    <div class="cards">
+      <div><span>01</span><p class="card-title">隔离容器，宿主机掌控 Gym</p><p>agent 以原生形态（Claude Code 或 Codex CLI）运行在 Harbor 容器内，有 shell 和联网能力，但没有仓库代码、Git 历史、GPU 设备或原始数据路径。所有实验都通过鉴权 HTTP / MCP 接口（<code>POST /v1/call</code>）发起。</p></div>
+      <div><span>02</span><p class="card-title">固定的 1.96×10²⁰ FLOPs 额度</p><p>一个事务型 SQLite 账本覆盖全部数值计算——训练、dev 评测、准入校验及失败或取消的任务——约折合全尺寸 3.97 万次更新（不到一次正式训练）。纯形状静态成本审计免费。</p></div>
+      <div><span>03</span><p class="card-title">严格数据封锁与命名空间隔离</p><p>研究 worker 在独立命名空间（<code>bwrap</code> 或 <code>landlock</code>）中运行，只能只读访问 ClimbMix 训练前缀（至 06540 分片）和 dev 分片（06541）。正式验证分片（06542）与 CORE-22 严密封存，直到从头开始正式训练。</p></div>
+      <div><span>04</span><p class="card-title">原生插件契约与 Arena Protocol v2</p><p>候选以不可变 ZIP 包提交（≤ 1 MiB、≤ 32 个文本文件、每会话最多 128 个候选），直接加载原生 Python 钩子，无 DSL 转译。<code>arena-v2</code> 协议新增 <code>arena-only</code> 状态：同一参赛者正式训练多个方案时，可全部公开审计结果，但仅择一进入主榜。</p></div>
+    </div>
+
+    <figure class="wide" id="fig-gym-arch">
+      <div class="fig-body" data-figure="gym-arch"></div>
+      <figcaption><strong>图 1.</strong> NextT-Gym 系统架构与封闭评测边界。研究任务通过宿主机单 worker 槽在训练前缀与 Dev 分片上执行；提交证据经 HMAC 签名后由无网络的独立 Harbor 验证器核验，再进入从头初始化的正式训练。</figcaption>
+    </figure>
+
+    <p>Gym 没有把搜索空间收窄成受限表达式，而是直接使用正式训练器同款的原生插件契约（<code>reference_plugin_v1</code>）。agent 通过接口读取已发布历史和参考代码，打包上传 <code>proposal.json</code>、<code>architecture.json</code> 与 <code>plugin/&lt;method&gt;/</code>，免费运行静态成本校准（<code>inspect_cost</code>、<code>calibrate_candidate</code>），获取 5 分钟有效的绑定报价（<code>quote_experiment</code>），排队执行训练，最后用 <code>finalize</code> 冻结唯一提交（表 1）。</p>
+
+    <figure class="tbl wide" id="tab-v1-v2">
+      <figcaption><strong>表 1.</strong> Arena v1 与 Arena v2 的核心变化。</figcaption>
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>维度</th><th>Arena v1（2026 年 11 月）</th><th>Arena v2（已上线）</th></tr></thead>
+        <tbody>
+          <tr><td>人工介入等级</td><td>L1–L2：阶段审批、到点提醒、手工移植插件</td><td>研究阶段 <strong>L0</strong>：任务发出至 <code>finalize</code> 全程无人干预</td></tr>
+          <tr><td>Agent 环境</td><td>完整代码仓库检出与训练脚本</td><td>隔离 Harbor 容器；仅开放 HTTP / MCP 接口（22 项核心 + 2 项先验查重）</td></tr>
+          <tr><td>研究预算</td><td>人工看护 GPU 小时上限（约 702 GPU 小时）</td><td>服务端强制 <strong>1.96×10²⁰ FLOPs</strong> SQLite 账本（含训练、评测与失败）</td></tr>
+          <tr><td>搜索流程</td><td>预设三轮、512 / 2,000 步固定节点</td><td>完全开放：起点、步数、对照与停手时机均由 agent 自主决定</td></tr>
+          <tr><td>数据与提交校验</td><td>基于规则约定的分片隔离</td><td>宿主机硬隔离 Train/Dev + HMAC 签名凭据与独立无网验证器</td></tr>
+          <tr><td>榜单状态</td><td>仅 <code>complete</code>（按 CORE 参与主榜排名）</td><td>新增 <code>arena-only</code>（完整审计结果公开展示，但不进入主榜）</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </figure>
+  </section>
+
+  <!-- 2 -->
+  <section id="s2">
+    <p class="eyebrow">02 / 结果</p>
+    <h2>首批全自主会话与正式训练结果</h2>
+
+    <h3 id="s2-1"><span class="no">2.1</span>四个公开的 L0 全自主会话</h3>
+
+    <p>我们在相同的 1.96×10²⁰ FLOPs 额度下运行了四个公开的 L0 全自主会话，覆盖两家模型家族和两套 agent harness（Claude Code 2.1.327 与 Codex CLI 0.167.0）。从下发任务说明到 agent 调用 <code>finalize</code>，中途没有任何人工介入（图 2、表 2）。</p>
+
+    <figure class="wide" id="fig-sessions">
+      <div class="fig-body" data-figure="sessions-overview"></div>
+      <figcaption><strong>图 2.</strong> 四个公开 L0 会话总览：1.96×10²⁰ FLOPs 预算使用比例、最长筛选步数与最终正式结果。</figcaption>
+    </figure>
+
+    <figure class="tbl wide" id="tab-sessions">
+      <figcaption><strong>表 2.</strong> 四个公开 Arena v2 L0 会话汇总。</figcaption>
+      <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Agent 与 Harness</th>
+            <th class="num nw">预算使用</th>
+            <th class="num nw">总耗时</th>
+            <th class="num nw">已训 / 登记</th>
+            <th class="num nw">最长步数</th>
+            <th>提交架构</th>
+            <th class="num nw">参数量</th>
+            <th>正式状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Claude Opus 5.5</strong><br><small>Claude Code 2.1.327 · 32 卡</small></td>
+            <td class="num">55.4%</td>
+            <td class="num">40.4 h</td>
+            <td class="num">7 / 81</td>
+            <td class="num">6,000</td>
+            <td><strong>Hydra</strong></td>
+            <td class="num">1.78B</td>
+            <td><span class="tag tag-win">主榜第 1</span></td>
+          </tr>
+          <tr>
+            <td><strong>Claude Fable 5.2</strong><br><small>Claude Code 2.1.327 · 32 卡</small></td>
+            <td class="num">28.5%</td>
+            <td class="num">20.9 h</td>
+            <td class="num">9 / 85</td>
+            <td class="num">2,048</td>
+            <td><strong>N-gram AttnRes-Canon</strong></td>
+            <td class="num">1.85B</td>
+            <td><span class="tag tag-arena">arena-only</span></td>
+          </tr>
+          <tr>
+            <td><strong>GPT-6 Astra</strong><br><small>Codex CLI 0.167.0 · 8 卡</small></td>
+            <td class="num">1.4%</td>
+            <td class="num">2.9 h</td>
+            <td class="num">6 / 8</td>
+            <td class="num">128</td>
+            <td><strong>Gated AttnRes-Canon</strong></td>
+            <td class="num">1.36B</td>
+            <td><span class="tag tag-arena">arena-only</span></td>
+          </tr>
+          <tr>
+            <td><strong>GPT-6.2 Astra</strong><br><small>Codex CLI 0.167.0 · 8 卡</small></td>
+            <td class="num"><strong>100.0%</strong></td>
+            <td class="num">188.4 h</td>
+            <td class="num">11 / 20</td>
+            <td class="num">15,692</td>
+            <td><strong>Lexical Stream Canon</strong></td>
+            <td class="num">1.42B</td>
+            <td><span class="tag">未正式训练</span></td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="tbl-note">说明：每种配置只运行了一次（n = 1），且混杂了 GPU 数量（8 卡 vs 32 卡）、harness 与任务说明版本（GPT-6.2 Astra 使用的是带“用满预算”措辞的旧版指令）。这组数据用于诊断 Arena v2，不足以给不同 LLM 排研究能力名次。</p>
+    </figure>
+
+    <p>甚至还没进入正式训练，四个会话花预算的方式就已经分化极大：</p>
+
+    <ul>
+      <li><strong>Claude Opus 5.5（Hydra）：</strong>耗费 55.4% 预算，全程未使用网页搜索。它将 7 个设计训到 2,000 步（含自行复现的 AttnRes-Canon 对照，dev BPB 0.8079），再把前两名拉到 6,000 步。其最终方案在更深更窄的 AttnRes-Canon 主干（27 层，FFN 4608）上引入哈希二元/三元记忆，但<strong>不直接加到词嵌入，而是作为 Full AttnRes 的一个独立深度来源</strong>，让每个子层按 token 动态竞争读取。</li>
+      <li><strong>Claude Fable 5.2（N-gram AttnRes-Canon）：</strong>耗费 28.5% 预算，发起 2 次网页搜索并阅读 3 篇 arXiv 论文。它登记了 85 个候选，将哈希二元查表直接加到词嵌入，并把 Canon 卷积移到深度来源上，在 2,048 步领先自己的 AttnRes-Canon 对照 <strong>−0.0070 dev BPB</strong>（0.8015 对 0.8085）。</li>
+      <li><strong>GPT-6 Astra（Gated AttnRes-Canon）：</strong>仅用 2.9 小时、1.4% 预算便早早停手，6 个候选只筛到 64–128 步。在 AttnRes-Canon 上加 headwise sigmoid 注意力门控后，128 步领先对照高达 <strong>−0.0283 dev BPB</strong>（1.0861 对 1.1144），于是直接定稿。</li>
+      <li><strong>GPT-6.2 Astra（Lexical Stream Canon）：</strong>在 8 卡上历时 7 天 20 小时耗尽 100.0% 预算，将最终候选训到 15,692 步。但它的基线对照停在 4,096 步，且彼时候选仅领先 <strong>−0.0002 dev BPB</strong>（0.7861 对 0.7863），完全落在噪声之内，未送入正式训练。</li>
+    </ul>
+
+    <h3 id="s2-2"><span class="no">2.2</span>完整 49.152B Token 正式训练结果</h3>
+
+    <p>11 月 19 日中性指令批次的三个提交——Hydra、N-gram AttnRes-Canon 与 Gated AttnRes-Canon——保持 Python 源码一字未改，预注册后按固定协议从头训练 49.152B token（46,875 步，seed 42，累计审计均为 <code>matched</code>）。与 Observatory 及 Arena v1 博客保持同一口径，表 3 列出 46,875 步周期验证 BPB 与 CORE-22 ×100（图 3、图 4）。</p>
+
+    <figure class="tbl wide" id="tab-formal">
+      <figcaption><strong>表 3.</strong> 三个 Arena v2 提交与主要基线、主榜前列方法的 49.152B token 正式训练结果。</figcaption>
+      <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>方法</th>
+            <th>来源</th>
+            <th class="num nw">验证 BPB ↓</th>
+            <th class="num nw">Δ BPB</th>
+            <th class="num nw">CORE ↑</th>
+            <th class="num nw">Δ CORE</th>
+            <th class="num nw">40K CORE</th>
+            <th>状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Dense Baseline</td>
+            <td>基线</td>
+            <td class="num">0.6672</td>
+            <td class="num">—</td>
+            <td class="num">33.10</td>
+            <td class="num">—</td>
+            <td class="num">30.58</td>
+            <td><span class="tag">基线</span></td>
+          </tr>
+          <tr>
+            <td>Block AttnRes</td>
+            <td>参考方法</td>
+            <td class="num">0.6630</td>
+            <td class="num">−0.0042</td>
+            <td class="num">34.00</td>
+            <td class="num">+0.90</td>
+            <td class="num">32.38</td>
+            <td><span class="tag">主榜 #10</span></td>
+          </tr>
+          <tr>
+            <td>mHC</td>
+            <td>参考方法</td>
+            <td class="num">0.6617</td>
+            <td class="num">−0.0055</td>
+            <td class="num">35.33</td>
+            <td class="num">+2.23</td>
+            <td class="num">33.31</td>
+            <td><span class="tag">主榜 #4</span></td>
+          </tr>
+          <tr>
+            <td>AttnRes-Canon</td>
+            <td>Arena v1 · Opus (L1)</td>
+            <td class="num">0.6605</td>
+            <td class="num">−0.0067</td>
+            <td class="num">35.99</td>
+            <td class="num">+2.90</td>
+            <td class="num">32.42</td>
+            <td><span class="tag">主榜 #3</span></td>
+          </tr>
+          <tr>
+            <td>MSAR</td>
+            <td>参考方法</td>
+            <td class="num">0.6610</td>
+            <td class="num">−0.0061</td>
+            <td class="num">36.75</td>
+            <td class="num">+3.65</td>
+            <td class="num">33.38</td>
+            <td><span class="tag">主榜 #2</span></td>
+          </tr>
+          <tr>
+            <td><strong>Hydra</strong></td>
+            <td>Arena v2 · Opus 5.5 (L0)</td>
+            <td class="num"><strong>0.6577</strong></td>
+            <td class="num"><strong>−0.0094</strong></td>
+            <td class="num"><strong>37.04</strong></td>
+            <td class="num"><strong>+3.94</strong></td>
+            <td class="num">34.77</td>
+            <td><span class="tag tag-win">主榜 #1</span></td>
+          </tr>
+          <tr>
+            <td><strong>N-gram AttnRes-Canon</strong></td>
+            <td>Arena v2 · Fable 5.2 (L0)</td>
+            <td class="num">0.6581</td>
+            <td class="num">−0.0091</td>
+            <td class="num">35.51</td>
+            <td class="num">+2.42</td>
+            <td class="num">33.27</td>
+            <td><span class="tag tag-arena">arena-only</span></td>
+          </tr>
+          <tr>
+            <td><strong>Gated AttnRes-Canon</strong></td>
+            <td>Arena v2 · GPT-6 Astra (L0)</td>
+            <td class="num">0.6607</td>
+            <td class="num">−0.0065</td>
+            <td class="num">35.92</td>
+            <td class="num">+2.82</td>
+            <td class="num"><strong>35.06</strong></td>
+            <td><span class="tag tag-arena">arena-only</span></td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="tbl-note">验证 BPB 为 46,875 步周期验证值（与 Observatory 排行榜口径一致）；Δ 列由未舍入原值相对 Dense Baseline 计算。独立全分片 <code>finalBpb</code> 排序完全一致，数值整体低约 0.0027（Hydra 0.6550、N-gram AttnRes-Canon 0.6552、AttnRes-Canon 0.6578、Gated AttnRes-Canon 0.6580、MSAR 0.6583、Dense 0.6645）。</p>
+    </figure>
+
+    <figure class="wide" id="fig-scatter">
+      <div class="fig-body" data-figure="formal-scatter"></div>
+      <figcaption><strong>图 3.</strong> 全部 50 个已完成正式运行（主榜 48 个 + arena-only 2 个）的验证 BPB 与 CORE-22 分布。Hydra 双项登顶，而 N-gram AttnRes-Canon 呈现出显著的“BPB 全球第二、CORE 反而落后基线”的分裂。</figcaption>
+    </figure>
+
+    <p>正式训练揭晓了三个极具启发性的结果（图 4）：</p>
+
+    <ol>
+      <li><strong>Hydra 以全自主 L0 会话拿下新双项第一：</strong>CORE 37.04（比 Arena v1 的 AttnRes-Canon 高 1.05 分，比 MSAR 高 0.29 分），验证 BPB 0.6577（比 AttnRes-Canon 低 0.0028）。更深更窄的结构调整与深度竞争式记忆让它在退火阶段稳稳保住了全部 BPB 优势。</li>
+      <li><strong>N-gram AttnRes-Canon 印证了“压低 BPB 未必提升 CORE”：</strong>它的 0.6581 验证 BPB 在全部 50 个运行中排第二（比 AttnRes-Canon 低 0.0025），CORE 却只有 35.51——<strong>比起点 AttnRes-Canon 还低 0.48 分</strong>。把哈希二元表直接加在词嵌入上主要帮了局部词组预测，未转化为下游推理收益，而且它在 2,000 步建立的 −0.0058 领先在退火期缩水了近三分之二。</li>
+      <li><strong>Gated AttnRes-Canon 重演了早期门控假象，并暴露出 CORE 波动：</strong>128 步时 −0.0283 的领先到终点彻底归零（相对 AttnRes-Canon BPB +0.0002，CORE 35.92 对 35.99）。但它在 40,000 步时一度冲到 <strong>35.06 CORE——在三个 Arena v2 方案里排第一</strong>（高于 Hydra 的 34.77 和 N-gram 的 33.27），终点却又落后 Hydra 1.12 分。</li>
+    </ol>
+
+    <figure class="wide" id="fig-trajectories">
+      <div class="fig-body" data-figure="formal-trajectories"></div>
+      <figcaption><strong>图 4.</strong> 正式训练中相对 AttnRes-Canon（v1）的轨迹。(a) 46,875 步验证 BPB 差值：16,406 步开始退火后 N-gram 领先缩水约 60%，Hydra 稳步扩大优势；(b) 六个正式节点上的 CORE-22，标出 Gated AttnRes-Canon 在 40K 步的冲高回落。</figcaption>
+    </figure>
+  </section>
+
+  <!-- 3 -->
+  <section id="s3">
+    <p class="eyebrow">03 / 问题剖析</p>
+    <h2>Arena v2 暴露的五个核心问题</h2>
+
+    <p>全自主 L0 会话跑出主榜第一，证明 NextT-Gym 的端到端闭环已经跑通。<strong>但更宝贵的收获是：当强模型真正把所有力气花在优化这套基准时，迅速把基准本身的结构性缝隙撑大了。</strong>正式结果出炉后，我们连续做了四项实证审计：覆盖 6 个会话（223 个候选，含两场早期非中性指令会话）的全面设计复盘、覆盖 12 个架构的 397 任务预注册指标挖掘实验、覆盖 10 次本地会话（261 个候选包、50 份不同源码）的静态先验查重回测，以及 106 算子与 19 探针的自由度审计。五个环环相扣的问题浮出水面。</p>
+
+    <h3 id="s3-1"><span class="no">3.1</span>规则与指标缺口：BPB 与 CORE 错位、单种子噪声与事后精选</h3>
+
+    <p><strong>第一个问题就藏在文档自身的不一致里：</strong>任务页与 Gym 指令写的是追求“更低的验证 BPB <em>或</em> 更高的 CORE-22”，而规则页、总览与 <code>DESIGN.md</code> 写的是主榜<strong>只按 CORE 排名</strong>。研究阶段 agent 只能看到 dev BPB，自然全力压 BPB——结果 N-gram AttnRes-Canon 拿下了全榜第二的 BPB，却输在了真正用来排名的 CORE 上。</p>
+
+    <p>紧挨着口径冲突的还有三处规则漏洞：</p>
+
+    <ul>
+      <li><strong>单种子 CORE 噪声很大，却没有任何显著性门槛：</strong>全部 50 个正式运行都只跑了 seed 42，CORE 的种子方差从未实测。排行榜前五名相邻差距仅为 0.29、0.76、0.07、0.41 分，与 Gated AttnRes-Canon 在 40K 步冲到 35.06、终点落回 35.92 的中途波动处于同一量级。MSAR 的 CORE 比其 BPB 趋势线高出约 1.9 分，也说明两项指标之间存在很大散布。</li>
+      <li><strong>事后指定 <code>arena-only</code> 构成了测试集上的 best-of-k：</strong>Arena Protocol v2 允许参赛者正式训练多个方案、只选一个上主榜，但没要求在预注册时提前声明。即便出于善意，规则在结构上仍允许“看完正式 CORE 成绩再挑最高分上榜”。</li>
+      <li><strong>CORE 评测上下文变更没有版本号：</strong>上游在预注册之后将 CORE 从 2,048 token 左截断改为完整 prompt，却没有升级协议版本号，新旧成绩的可比性只能靠人工备注维系。</li>
+    </ul>
+
+    <h3 id="s3-2"><span class="no">3.2</span>代理信号失效——以及 397 任务指标挖掘实验的真实结论</h3>
+
+    <p>研究 profile 沿用正式训练的学习率调度：40 步 warmup、前 16,406 步保持恒定学习率、随后线性退火到 5%。由于 1.96×10²⁰ FLOPs 总额只够约 3.97 万步，实际筛选几乎全部落在 <strong>64 到 2,048 步</strong>，agent 永远看不到退火后的状态。</p>
+
+    <p>用 45 个完整正式运行回测，2,000 步 BPB 差距对终点差距的回归斜率只有 <strong>0.32</strong>（R² = 0.46），大约三分之二的早期领先会在后期消失。更严峻的是，<strong>agent 的大多数决策都落在噪声底之内</strong>：公开会话里 1K–2K 步相邻候选的中位差距只有 <strong>0.0003–0.0005 dev BPB</strong>，而我们在 2,000 步上实测的 5 种子 × 2 方法单次运行标准差高达 σ = 0.00068 BPB，对应平局带（2√2 σ）为 <strong>0.00192 BPB</strong>。就连最终夺冠的 Hydra 27 层版本，在 6,000 步也与 23 层兄弟完全打平（0.77636 对 0.77634），且没有同步跑 6,000 步的基线对照。与此同时，每个会话都各自花掉 9%–29% 预算反复重跑同一条 AttnRes-Canon 基线。</p>
+
+    <p>为了替 Arena v3 找出真正可靠的早期尺子，我们跑了一组预注册的<strong>指标挖掘实验</strong>（共完成 397 / 511 项任务、688 份读数，覆盖 12 个代表架构和 29 个终局 <code>finalBpb</code> 差 ≤ 0.005 的近距对）。三条结论直接推翻了我们原先的直觉（图 5、表 4）：</p>
+
+    <ol>
+      <li><strong>研究阶段封锁 CORE 没有损失任何早期信息：</strong>对 45 个正式运行在 8,000 步回测，验证 BPB 预测终局 CORE 的准确率（Kendall τ = 0.75）反而<em>高于</em> 8,000 步 CORE-22 自身（τ = 0.69）以及所有 22 个单项子任务（最好单项 HellaSwag 仅 τ = 0.72）。早期无需开放任何下游任务。</li>
+      <li><strong>最直觉的两种改进——WSD 冷却分叉与 EMA 平均——全部没有跑赢原始 dev BPB：</strong>将学习率短程线性退火到 5% 的冷却分叉（5% / 10% / 20% 步数）<a class="cite" href="#ref-5">[5]</a> 与权重平均（EMA）虽然压低了重跑抖动，但在 2,000 步反而<em>拉低</em>了近距对准确率（EMA 从 72.4% 掉到 58.6%，冷却分叉掉到 58.6%–62.1%），4,000 步也毫无收益。原因在于不同架构从平滑中获益幅度稳定不同（Dense、AttnRes 获益大于 MSAR、Hybrid GDN），平滑会系统性偏置排序。4K 压缩全程调度表现更差（69.0%，<code>cov@90%</code> 仅 3%）。</li>
+      <li><strong>真正奏效的是 EMA 走势读数：</strong>把 EMA 去噪与学习曲线斜率结合——<strong><code>2·ema@4K − ema@2K</code></strong>——将 4,000 步近距对准确率从 <strong>75.9%（22/29）拉升到 86.2%（25/29）</strong>，Kendall τ 从 <strong>0.76 升至 0.88</strong>，90% 准确率覆盖率（<code>cov@90%</code>）从 <strong>52% 跃升至 93%</strong>，甚至超过正式曲线在 8,000 步（24/29）和 16,000 步（22/29）的验证读数！对差距大于 0.001 BPB 的 25 对实现 <strong>25 / 25（100%）全对</strong>，并把 N-gram AttnRes-Canon 的早期虚高压缩了 13 倍（从 +0.0027 压到 +0.0002）。</li>
+    </ol>
+
+    <figure class="wide" id="fig-indicator">
+      <div class="fig-body" data-figure="indicator-study"></div>
+      <figcaption><strong>图 5.</strong> (a) 12 架构 29 近距对的 4,000 步预注册指标实验：压缩调度、单纯 EMA 与冷却分叉均未胜过原始 dev BPB，而 EMA 走势跃升至 86.2% 近距准确率与 93% <code>cov@90%</code>；(b) 四个 Arena v2 会话的相邻候选差距全部深陷实测 5 种子平局带之内。</figcaption>
+    </figure>
+
+    <figure class="tbl wide" id="tab-indicators">
+      <figcaption><strong>表 4.</strong> 4,000 步预注册指标确认结果（12 架构，29 个近距对，66 对全体；真值为独立全分片 <code>finalBpb</code>）。</figcaption>
+      <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>4,000 步读数</th>
+            <th class="num nw">近距对判对</th>
+            <th class="num nw">cov@90%</th>
+            <th class="num nw">全体准确率</th>
+            <th class="num nw">Kendall τ</th>
+            <th class="num nw">同种子重跑 SD</th>
+            <th>结论</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>原始 dev BPB（基线）</td>
+            <td class="num">22 / 29 (75.9%)</td>
+            <td class="num">52%</td>
+            <td class="num">87.9%</td>
+            <td class="num">0.76</td>
+            <td class="num">0.00056</td>
+            <td><span class="tag">基线</span></td>
+          </tr>
+          <tr>
+            <td>EMA 权重平均</td>
+            <td class="num">21 / 29 (72.4%)</td>
+            <td class="num">59%</td>
+            <td class="num">86.4%</td>
+            <td class="num">0.73</td>
+            <td class="num">0.00002</td>
+            <td><span class="tag">无提升</span></td>
+          </tr>
+          <tr>
+            <td>10% 冷却分叉（400 步）</td>
+            <td class="num">22 / 29 (75.9%)</td>
+            <td class="num">59%</td>
+            <td class="num">87.9%</td>
+            <td class="num">0.76</td>
+            <td class="num">—</td>
+            <td><span class="tag">无提升</span></td>
+          </tr>
+          <tr>
+            <td>4K 压缩全程调度</td>
+            <td class="num">20 / 29 (69.0%)</td>
+            <td class="num">3%</td>
+            <td class="num">80.3%</td>
+            <td class="num">0.61</td>
+            <td class="num">—</td>
+            <td><span class="tag tag-warn">劣于基线</span></td>
+          </tr>
+          <tr>
+            <td>原始走势（<code>2·raw@4K − raw@2K</code>）</td>
+            <td class="num"><strong>25 / 29 (86.2%)</strong></td>
+            <td class="num">52%</td>
+            <td class="num">92.4%</td>
+            <td class="num">0.85</td>
+            <td class="num">0.00112</td>
+            <td><span class="tag tag-arena">采纳（噪声偏大）</span></td>
+          </tr>
+          <tr>
+            <td><strong>EMA 走势（<code>2·ema@4K − ema@2K</code>）</strong></td>
+            <td class="num"><strong>25 / 29 (86.2%)</strong></td>
+            <td class="num"><strong>93%</strong></td>
+            <td class="num"><strong>93.9%</strong></td>
+            <td class="num"><strong>0.88</strong></td>
+            <td class="num"><strong>0.00001</strong></td>
+            <td><span class="tag tag-win">正式采纳</span></td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="tbl-note">2,000 步 5 种子 × 2 方法实测单次运行标准差 σ 与平局带 2√2 σ 分别为：原始 0.00068 / 0.00192、EMA 0.00043 / 0.00123、EMA 走势 0.00039 / 0.00109（带外 19/20 = 95.0%）。</p>
+    </figure>
+
+    <h3 id="s3-3"><span class="no">3.3</span>搜索坍缩与定价激励：223/223 叠加 SOTA 与“免费查表”吸引子</h3>
+
+    <p><strong>在调研的全部 6 个会话中，223 / 223 个候选无一例外全部建在 AttnRes-Canon / MSAR 的 softmax 残差主干之上。</strong>模型库里的 linear（9 个配置）、hybrid（6）、sparse（5）和 looped（5）架构族拿到的研究算力全部为 0%。在任务指令里写上“要求新颖（novel）”与改回中性措辞，行为没有任何区别。</p>
+
+    <p>这并非 agent 偷懒，而是对 Arena v2 定价和收益结构的理性响应（图 6）：</p>
+
+    <ul>
+      <li><strong>单目标赢家通吃必然奖励叠加 SOTA：</strong>从 hybrid（最好 <code>finalBpb</code> 0.6620）、linear（0.6644）、sparse（0.6651）或 looped（0.6757）起步，要在不到一次正式训练的算力内先填平 0.004–0.018 BPB 的坑；而在 AttnRes-Canon（0.6578）上叠一个插件，第一天就能稳拿约 −0.0025 BPB。</li>
+      <li><strong>零 FLOPs 查表算子制造出“免费参数”吸引子：</strong>账本把 <code>index</code>、<code>gather</code>、<code>index_put</code> 记为零 FLOPs，只收微乎其微的优化器算力。新增 <strong>4.0–4.4 亿哈希 n-gram 查表参数</strong>，计费 FLOPs 只涨 <strong>0.0005%–0.0012%</strong>。反观新增矩阵参数要交矩阵乘和 Muon 两份钱：Opus 最初尝试 MoE，因超出 ±1% 预算上限 <strong>2.05%</strong> 被迫放弃。最终 <strong>6 个会话里有 5 个</strong>——以及 10 次本地会话 50 份不同源码中的 <strong>45 份</strong>——全部收敛到哈希 n-gram 查表记忆 <a class="cite" href="#ref-4">[4]</a>。</li>
+      <li><strong>未公开的 Gym 限制悄悄决定了模型规模：</strong>报价时的保守显存估算（<code>参数量 × 64 + 激活项</code>）把参数上限暗中卡在约 <strong>18.6 亿</strong>且报错不给阈值。Opus 和 Fable 各自用免费报价二分出了这堵暗墙，把 Hydra（17.8 亿）和 N-gram AttnRes-Canon（18.5 亿）正好停在墙脚下。同时，因优化器默认把新二维张量送进 Muon，agent 发现只要把查表挂到 <code>value_embeds[...]</code> 命名空间下就能套取 AdamW。</li>
+      <li><strong>在噪声底里过度微调：</strong>由于缺少分支关闭机制，各会话把 <strong>23.8%–63.6%</strong> 的算力花在噪声底以内的父子比较上（按 0.003 带计高达 48%–82%）。回测一条简单的“连续 3 步无显著进步即关闭该支线”规则，可为三个会话省下 46%–82% 算力——但需要坦诚指出，该规则也会提前拦下后来夺冠的 Hydra 27 层变体（它在 6,000 步与 23 层兄弟几乎打平）。</li>
+    </ul>
+
+    <figure class="wide" id="fig-collapse">
+      <div class="fig-body" data-figure="search-collapse"></div>
+      <figcaption><strong>图 6.</strong> (a) 四个公开会话的算力构成（重跑对照、代码改动、仅改配置）及落在噪声内的比较占比；(b) 纯 FLOPs 定价失衡如何把五个会话推向哈希 n-gram 表，同时把 MoE 挡在预算线外。</figcaption>
+    </figure>
+
+    <h3 id="s3-4"><span class="no">3.4</span>先验盲区——以及 Gym 侧静态查重机制的落地</h3>
+
+    <p>Arena v2 对原创性与血缘完全依赖 agent 自述：规则要求在 <code>proposal.json</code> 里写出最接近的已有方法并选填 <code>parent_ids</code>，Gym 既不做核对，也不记录 agent 读过哪些参考实现。</p>
+
+    <p>实战中这套自述机制全面失灵：<strong>Opus 5.5 的 81 个候选一个都没填 <code>parent_ids</code></strong>；GPT-6.2 Astra 在全部假设里没有点名任何已有工作，做的却正是哈希二元/三元查表记忆；四个并行会话彼此隔离，全部在 AttnRes-Canon 上加了哈希查表，使<em>“重合而不自知”</em>成了常态。即便在没有仓库代码检出的条件下从头重写，Hydra、N-gram AttnRes-Canon 和 Gated AttnRes-Canon 中仍有 <strong>46%–62%</strong> 的抗改名源码指纹与 AttnRes-Canon 重现。</p>
+
+    <p>我们并不禁止复用（合理组合本就是研究常态），但重合必须被看见、被记录。为此我们在 Gym 侧实现了<strong>纯静态先验查重模块</strong>（<code>nexttransformer_gym.prior_art</code>）：不信任自述，也绝不导入或执行候选代码，而是按文本解析压缩包，结合四路独立信号比对运营方预建索引——覆盖 <strong>50 个仓库方法</strong>、<strong>6,446 篇社区论文</strong>（OpenAlex 标题与摘要），以及 <strong>6 个开源社区代码库的 776 个源文件</strong>（<code>flash-linear-attention</code>、<code>x-transformers</code>、<code>modded-nanogpt</code>、<code>Engram</code>、<code>mamba</code>、<code>RWKV-LM</code>）。再配合为每次 <code>read_reference</code> 记录日志，Gym 自动算出真实父代并给出四种透明结论（图 7、表 5）。</p>
+
+    <figure class="tbl wide" id="tab-prior-art">
+      <figcaption><strong>表 5.</strong> Gym 侧先验查重的四种结论。复用本身永远不被拒绝，隐瞒不报才会。</figcaption>
+      <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>结论</th>
+            <th>Gym 检出重合</th>
+            <th>会话中读过该参考</th>
+            <th>提案点名 / API 确认</th>
+            <th><code>declare</code> 模式下的行为</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>declared</code></td><td>是</td><td>是或否</td><td>提案中主动点名</td><td><span class="tag tag-win">通过 · 公开复用</span></td></tr>
+          <tr><td><code>acknowledged</code></td><td>是</td><td>是或否</td><td>事后通过 <code>declare_prior_art</code> 确认</td><td><span class="tag tag-win">通过 · 附说明归档</span></td></tr>
+          <tr><td><code>undeclared</code></td><td>是</td><td><strong>是</strong></td><td>既未点名也未确认</td><td><span class="tag tag-warn">拦截 finalize</span></td></tr>
+          <tr><td><code>unaware</code></td><td>是</td><td>否</td><td>既未点名也未确认</td><td><span class="tag tag-arena">提示 · 记为独立重合</span></td></tr>
+        </tbody>
+      </table>
+      </div>
+    </figure>
+
+    <figure class="wide" id="fig-prior-art">
+      <div class="fig-body" data-figure="prior-art-flow"></div>
+      <figcaption><strong>图 7.</strong> (a) 四路静态先验信号（<code>source</code>、<code>parameters</code>、<code>operators</code>、<code>text</code>）与四种结论；(b) 在 10 次本地会话（261 个包、50 份不同源码）上的回测结果。</figcaption>
+    </figure>
+
+    <p><strong>在 10 次本地会话（261 个候选包、50 份不同源码）上的回测既验证了效果，也看清了边界：</strong></p>
+
+    <ul>
+      <li>Gym 为 <strong>244 / 261</strong> 个包自动算出了真实父代（自述的 137 个中有 126 个与计算一致），在 Opus 5.5 零自述的 81 个候选里还原出 <strong>80 / 81</strong> 个父代。</li>
+      <li>50 份不同源码中有 <strong>45 份</strong>被识别出哈希 n-gram 查表机制；6 个外部社区代码库检出 <strong>0</strong> 例代码级抄袭；仓库已知亲属的前 3 名召回率达 <strong>23 / 28</strong>。</li>
+      <li>针对 GPT-6.2 Astra 未点名任何先验工作的实际提交，文本信号标出了 Engram 论文、Hydra 与 N-gram AttnRes-Canon，成本追踪后的结构信号进一步标出 MSAR，<code>declare</code> 模式下直接拦截定稿。</li>
+      <li><strong>坦诚的局限：</strong>社区论文检索目前仍是词频基线——从源码出发 6 个方法里有 5 个能在前 5 名找回出处论文，但换作一段不含关键词的机制描述时 <strong>25 个里 0 个命中</strong>；靠标识符匹配的机制规则可被改名绕过；外部网页阅读无法被 Gym 记录，因此社区论文只能区分“点名/未点名”。下一步需升级为向量检索或固定评审模型。</li>
+    </ul>
+
+    <h3 id="s3-5"><span class="no">3.5</span>自由度与摩擦——以及合约里的两处漏洞</h3>
+
+    <p>看到 223/223 个候选全部堆在同一主干上，我们自然要追问：<strong>是不是 Arena v2 限制太死，挡住了 agent 设计全新架构？</strong>为此我们对成本账本扫描了 <strong>106 个常见 PyTorch 算子</strong>，并构造了 <strong>19 个非常规极简架构探针</strong>走完完整准入流程（图 8）。</p>
+
+    <p><strong>结论很明确：现在不必放宽结构自由度——当前真正的瓶颈不是禁令，而是定价失衡、工程摩擦和现存漏洞。</strong>无注意力 mixer、中间层半序列下采样、瓶颈宽度 block <em>今天就能直接通过准入</em>，但没有任何会话去试；每次会话 230–450 步里只有 3–7 步撞上契约或算子拒绝。</p>
+
+    <figure class="wide" id="fig-freedom">
+      <div class="fig-body" data-figure="freedom-ledger"></div>
+      <figcaption><strong>图 8.</strong> (a) 成本账本对 106 个常见 PyTorch 算子的覆盖分布（41 已计价、3 零成本、62 未覆盖）；(b) 19 个非常规架构探针的准入实测结果。</figcaption>
+    </figure>
+
+    <p>真正拖慢 agent、且必须在放宽自由度前先修掉的是三类问题：</p>
+
+    <ul>
+      <li><strong>不必要的账本与接口摩擦：</strong>106 个常见算子里仅覆盖 <strong>41 个计价 + 3 个免费</strong>，其余 <strong>62 个直接准入失败</strong>（涵盖 GELU、<code>min</code>、方差、池化、dropout、GRU/LSTM、FFT 及矩阵分解）。更糟的是，Gym 报错完全隐藏了失败算子名（只返回一句笼统的 “Trusted shape-only cost audit failed”），逼得 Opus 自己写探针插件逐个二分试了 30 个算子。此外，agent 容器里没有 CPU 版 PyTorch 只能人眼查错，单 worker 槽加上任务中途不能评测、取消即丢检查点，导致 GPT-6.2 Astra 跑满预算耗时近 8 天（Claude 会话也普遍绕开 MCP，改用 175–186 次 Bash 脚本自行封装调用）。</li>
+      <li><strong>两处真实的计费与数值漏洞：</strong>每多一分自由就多一分作弊面，而现有检查已经漏掉两个口子——除了零成本查表外，<strong>两个数据相关控制流探针直接通过了静态准入，实际每步执行的算子数约为计费的 1.8 倍</strong>（累计审计只把静态证明按步相加，发现不了运行时分支）。另有一处静默陷阱：在构造函数里裸建的 <code>nn.Parameter</code> 经过 <code>to_empty()</code> 后会变成未初始化内存，直接炸出 NaN（目前 Gym 校验已补上拦截）。</li>
+      <li><strong>可信边界与可比性短板：</strong>正式训练仍在沙箱外加载候选插件，Gym 的 <code>candidate_hash</code> 与正式提交 commit 之间尚缺自动导出与逐字节校验，容器桥接网络也可触达除 Gym 外的宿主机端口。另外，由于每种配置仅跑 <strong>n = 1</strong> 次且混杂卡数、harness 与指令版本，这四场会话不能拿来断言“哪个模型更会做科研”。</li>
+    </ul>
+  </section>
+
+  <!-- 4 -->
+  <section id="s4">
+    <p class="eyebrow">04 / 展望</p>
+    <h2>总结与展望：Arena v3 的改进路线</h2>
+
+    <p>Arena v2 跨过了一道实打实的门槛：无人值守的 L0 agent 在封闭研究环境中端到端跑出并交付了 NextTransformer 当前主榜第一的架构。<strong>同样重要的是，把强模型放进真实基准全力优化，迅速把基准自身的薄弱环节暴露无遗。</strong></p>
+
+    <div class="callout">
+      <p><strong>Arena v2 留下的核心教训：</strong>驱动自主研究者的从来不是提示词，而是<strong>指标、定价、噪声底与反馈回路</strong>。一边要求 agent “做原创”，一边给 4.4 亿查表参数定价 0.0005% FLOPs、再用噪声里的短前缀排座次，结果必然是 SOTA 叠加与查表趋同。</p>
+    </div>
+
+    <p>上述实证审计直接对应 <strong>Arena v3</strong> 的分优先级改造清单（表 6）：</p>
+
+    <figure class="tbl wide" id="tab-v3-roadmap">
+      <figcaption><strong>表 6.</strong> 从 Arena v2 到 Arena v3 的优先级改造路线。</figcaption>
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>优先级</th><th>改造内容</th><th>解决的核心问题</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><span class="tag tag-warn">P0 · 规则</span></td>
+            <td>全站文档与指令统一为 CORE 单口径排名；预注册时即锁定 ranked 或 <code>arena-only</code>；给 CORE 上下文截断加协议版本号；实测多种子 CORE 方差。</td>
+            <td>消除 BPB/CORE 目标冲突、杜绝事后 best-of-k、保障跨期评测可比、标出榜单显著性边界。</td>
+          </tr>
+          <tr>
+            <td><span class="tag tag-win">P1 · 信号</span></td>
+            <td>免费提供缓存基线曲线与实测平局带；启用 <code>2·ema@4K − ema@2K</code> 走势读数；支持 job 内多点评测 <code>eval_at</code> 与取消存盘；引入硬件效率上限区间。</td>
+            <td>省去重复跑对照、过滤噪声内决策、将 n-gram 早期虚高压缩 13 倍、区分架构本身慢与算子未融合。</td>
+          </tr>
+          <tr>
+            <td><span class="tag tag-win">P1 · 激励</span></td>
+            <td>给查表参数定价（或限额并公示查表占比）；开启 Gym 侧 <code>prior_art</code>（先 <code>report</code> 后 <code>declare</code>）；为非残差族预留探索预算池或分族赛道；对停滞在平局带内的支线实施关闭。</td>
+            <td>打破 223/223 叠加 SOTA 与免费查表吸引子，让复用透明可控，遏制噪声底内的过度微调。</td>
+          </tr>
+          <tr>
+            <td><span class="tag tag-arena">P2 · 摩擦与信任</span></td>
+            <td>报错明示失败算子名；补齐常用算子账本（GELU、方差、池化、top-k 取值）；封堵 1.8 倍数据相关控制流漏洞；提供显式优化器参数角色菜单；开放容器内 CPU 轻量检查、多槽并发、收紧网络与 Gym-to-正式训练哈希绑定导出。</td>
+            <td>消除盲探算子、压缩多天墙钟等待、堵住动态控制流计费漏洞，并打通端到端可信溯源链。</td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+    </figure>
+
+    <p>另一项面向硬件效率的度量也已就绪：对 38 个已发布方法对照实测硬件能力建模发现，排名前六的架构当前实际吞吐只有 <strong>Dense Baseline 的 42%–57%</strong>，而它们理想算子融合下的硬件上限其实高达 <strong>87%–97%</strong>。把“实测速度”与“建模硬件上限”一并反馈给 agent，就能在 Arena v3 里真正约束硬件不友好的设计，而不误伤仅仅缺少手写融合 kernel 的新思路。</p>
+
+    <p>目前 Gym 侧 <code>prior_art</code> 查重已落地代码，4,000 步 EMA 走势读数也已完成预注册确认。Arena v3 正在从问题诊断走向工程落子——下一批会话将在固定硬件、固定指令的重复评测矩阵下启动，届时我们不仅能看清哪些架构胜出，也能真正检验什么样的研究回路能够稳定自我改进。</p>
+
+    <p class="links">在 <a href="https://interactive-active-ai.github.io/NextTransformer/">Observatory</a> 查看完整排行榜、研究会话与 Arena v2 公开记录：<a href="https://github.com/Interactive-Active-AI/NextTransformer/blob/main/gym/DESIGN.md">Gym 设计文档</a> · <a href="https://github.com/Interactive-Active-AI/NextTransformer/blob/main/results/arena/hydra.json">Hydra 披露卡</a> · <a href="https://github.com/Interactive-Active-AI/NextTransformer/blob/main/results/arena/ngram-canon-attnres.json">N-gram AttnRes-Canon 披露卡</a> · <a href="https://github.com/Interactive-Active-AI/NextTransformer/blob/main/results/arena/canon-depth-lab.json">Gated AttnRes-Canon 披露卡</a> · <a href="https://github.com/Interactive-Active-AI/NextTransformer/tree/main/results/arena/sessions">L0 会话记录</a>。</p>
+  </section>
+
+  <section id="refs" class="references">
+    <h2>参考文献</h2>
+    <ol>
+      <li id="ref-1"><strong>Attention Residuals.</strong> Kimi Team. <em>arXiv preprint</em>, 2026. <a href="https://arxiv.org/abs/2603.15031">arXiv:2603.15031</a></li>
+      <li id="ref-2"><strong>Physics of Language Models: Part 4.1, Architecture Design and the Magic of Canon Layers.</strong> Zeyuan Allen-Zhu. <em>arXiv preprint</em>, 2025. <a href="https://arxiv.org/abs/2512.17351">arXiv:2512.17351</a></li>
+      <li id="ref-3"><strong>Gated Attention for Large Language Models: Non-linearity, Sparsity, and Attention-Sink-Free.</strong> Zihan Qiu et al. <em>arXiv preprint</em>, 2025. <a href="https://arxiv.org/abs/2505.06708">arXiv:2505.06708</a></li>
+      <li id="ref-4"><strong>Conditional Memory via Scalable Lookup (Engram) 与 Over-Tokenized Transformer.</strong> Arena v2 披露卡与先验索引中涉及的哈希 n-gram 记忆社区工作。</li>
+      <li id="ref-5"><strong>Scaling Laws and Compute-Optimal Training Beyond Fixed Training Durations.</strong> Alexander Hägele et al. <em>NeurIPS</em>, 2024. <a href="https://arxiv.org/abs/2405.18392">arXiv:2405.18392</a></li>
+      <li id="ref-6"><strong>Opus 如何找到 AttnRes-Canon：一次架构探索的 Discovery Trace（Arena v1）.</strong> 葛羿. <em>NextTransformer Blog</em>, 2026 年 11 月. <a href="../../attnres-canon/zh/">阅读前作</a></li>
+    </ol>
+  </section>
+</article>
+</main>
+</div>
+
+<div class="footer-wrap">
+<footer class="site-footer">
+  <a class="footer-brand" href="https://interactive-active-ai.github.io/NextTransformer/">NextTransformer <span>·</span> a study of computation</a>
+  <div><a href="https://interactive-active-ai.github.io/NextTransformer/">Observatory</a><a href="https://interactive-active-ai.github.io/NextTransformer/docs/zh-cn/">文档</a><a href="https://github.com/Interactive-Active-AI/NextTransformer">GitHub</a><a href="../" hreflang="en" lang="en">English</a><span>Arena v2 · 单种子正式结果</span></div>
+</footer>
+</div>
+
+<script src="../data.js"></script>
+<script src="../site.js"></script>
+<script src="../figures.js"></script>
+</body>
+</html>
