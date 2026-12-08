@@ -99,7 +99,12 @@
       <figcaption><strong>Figure 1.</strong> NextT-Gym architecture and sealed evaluation boundary. Click any node to inspect what it can and cannot access.</figcaption>
     </figure>
 
-    <p>Agents inspect published baselines via API, calibrate cost statically for free, queue budgeted runs, and freeze one admitted candidate with <code>finalize</code> (Table 1).</p>
+    <p>Inside that sealed boundary (Figure 1), each autonomous session runs an open-ended five-stage loop (Figure 2). Reading published baselines and running static FLOPs admission checks (±1%) are free, while every training or dev evaluation deducts from the shared 1.96×10²⁰ FLOPs wallet—roughly 39.7K full-scale updates, less than one 46,875-update formal run. That scale forces agents to choose their own screening horizons, controls and stopping rules inside the early constant-LR prefix before calling <code>finalize</code> to hand an admitted candidate off to fresh formal training (Table 1).</p>
+
+    <figure class="wide" id="fig-session-loop">
+      <div class="fig-body" data-figure="session-loop"></div>
+      <figcaption><strong>Figure 2.</strong> The autonomous L0 research lifecycle and compute budget to scale: free static checks surround a metered screening loop—the total wallet buys less than one formal run, and actual screening runs sit entirely inside the constant-LR prefix.</figcaption>
+    </figure>
 
     <figure class="tbl wide" id="tab-v1-v2">
       <figcaption><strong>Table 1.</strong> Key shifts from Arena v1 to Arena v2.</figcaption>
@@ -124,11 +129,11 @@
 
     <h3 id="s2-1"><span class="no">2.1</span>Three Autonomous L0 Sessions</h3>
 
-    <p>Three fully autonomous (L0) sessions ran in NextT-Gym under the same 1.96×10²⁰ FLOPs allowance across two model families, with zero human intervention before <code>finalize</code> (Figure 2, Table 2).</p>
+    <p>Three fully autonomous (L0) sessions ran in NextT-Gym under the same 1.96×10²⁰ FLOPs allowance across two model families, with zero human intervention before <code>finalize</code> (Figure 3, Table 2).</p>
 
     <figure class="wide" id="fig-sessions">
       <div class="fig-body" data-figure="sessions-overview"></div>
-      <figcaption><strong>Figure 2.</strong> The three autonomous L0 sessions: budget spent, screening horizon, and formal outcome.</figcaption>
+      <figcaption><strong>Figure 3.</strong> The three autonomous L0 sessions: budget spent, screening horizon, and formal outcome.</figcaption>
     </figure>
 
     <figure class="tbl wide" id="tab-sessions">
@@ -188,7 +193,7 @@
 
     <h3 id="s2-2"><span class="no">2.2</span>Full 49.152B-Token Formal Training</h3>
 
-    <p>All three submissions trained unchanged from scratch for 49.152B tokens (46,875 updates, seed 42). Table 3 and Figures 3–4 compare them against key baselines and top leaderboard runs.</p>
+    <p>All three submissions trained unchanged from scratch for 49.152B tokens (46,875 updates, seed 42). Table 3 and Figures 4–5 compare them against key baselines and top leaderboard runs.</p>
 
     <figure class="tbl wide" id="tab-formal">
       <figcaption><strong>Table 3.</strong> Formal 49.152B-token results of the three Arena v2 entries alongside key baselines and top models.</figcaption>
@@ -295,7 +300,7 @@
 
     <figure class="wide" id="fig-scatter">
       <div class="fig-body" data-figure="formal-scatter"></div>
-      <figcaption><strong>Figure 3.</strong> All 50 finished formal runs (48 main + 2 arena-only): validation BPB versus CORE-22.</figcaption>
+      <figcaption><strong>Figure 4.</strong> All 50 finished formal runs (48 main + 2 arena-only): validation BPB versus CORE-22.</figcaption>
     </figure>
 
     <ol>
@@ -306,7 +311,7 @@
 
     <figure class="wide" id="fig-trajectories">
       <div class="fig-body" data-figure="formal-trajectories"></div>
-      <figcaption><strong>Figure 4.</strong> Formal trajectories relative to AttnRes-Canon (v1): (a) validation BPB gap through LR decay; (b) CORE-22 across six formal checkpoints.</figcaption>
+      <figcaption><strong>Figure 5.</strong> Formal trajectories relative to AttnRes-Canon (v1): (a) validation BPB gap through LR decay; (b) CORE-22 across six formal checkpoints.</figcaption>
     </figure>
   </section>
 
@@ -331,7 +336,7 @@
 
     <p>Research runs share the formal LR schedule (constant through 16,406 updates), so agents screen at <strong>64–2,048 updates</strong> without annealing. Across 45 formal runs, 2K-to-final BPB gaps have slope <strong>0.32</strong> (R² = 0.46), meaning ~two-thirds of early leads decay away. Worse, adjacent candidates at 1K–2K differed by a median of just <strong>0.0005 dev BPB</strong>—deep inside the 5-seed raw tie band of <strong>0.00192 BPB</strong> (2√2 σ)—while sessions burned 9%–29% of budget re-running AttnRes-Canon controls. Even Hydra's winning 27-layer model tied its 23-layer sibling at 6K (0.77636 vs 0.77634).</p>
 
-    <p>Our pre-registered <strong>12-architecture indicator study</strong> (29 close pairs, final BPB gap ≤ 0.005) overturned three assumptions (Figure 5, Table 4):</p>
+    <p>Our pre-registered <strong>12-architecture indicator study</strong> (29 close pairs, final BPB gap ≤ 0.005) overturned three assumptions (Figure 6, Table 4):</p>
 
     <ol>
       <li><strong>Sealing CORE loses no early signal:</strong> at 8K updates across 45 runs, validation BPB predicts final CORE better (τ = 0.75) than 8K CORE-22 itself (τ = 0.69) or any subtask (best: HellaSwag, τ = 0.72).</li>
@@ -341,7 +346,7 @@
 
     <figure class="wide" id="fig-indicator">
       <div class="fig-body" data-figure="indicator-study"></div>
-      <figcaption><strong>Figure 5.</strong> (a) Pre-registered 4K indicator study across 12 architectures and 29 close pairs. (b) Session gaps versus measured 5-seed tie bands.</figcaption>
+      <figcaption><strong>Figure 6.</strong> (a) Pre-registered 4K indicator study across 12 architectures and 29 close pairs. (b) Session gaps versus measured 5-seed tie bands.</figcaption>
     </figure>
 
     <figure class="tbl wide" id="tab-indicators">
@@ -422,7 +427,7 @@
 
     <h3 id="s3-3"><span class="no">3.3</span>Search Collapse: 223/223 on SOTA and Free Lookup Tables</h3>
 
-    <p><strong>Across all 6 audited sessions, 223 of 223 candidates built on the AttnRes-Canon / MSAR trunk</strong>—linear, hybrid, sparse and looped families received 0% of compute regardless of prompt wording. That collapse reflects rational optimization against Arena v2's incentives (Figure 6):</p>
+    <p><strong>Across all 6 audited sessions, 223 of 223 candidates built on the AttnRes-Canon / MSAR trunk</strong>—linear, hybrid, sparse and looped families received 0% of compute regardless of prompt wording. That collapse reflects rational optimization against Arena v2's incentives (Figure 7):</p>
 
     <ul>
       <li><strong>SOTA anchoring:</strong> non-residual families start 0.004–0.018 BPB behind AttnRes-Canon, while stacking onto SOTA delivers a safe day-one gain.</li>
@@ -432,14 +437,14 @@
 
     <figure class="wide" id="fig-collapse">
       <div class="fig-body" data-figure="search-collapse"></div>
-      <figcaption><strong>Figure 6.</strong> (a) Compute breakdown and noise-floor share across the three L0 sessions. (b) FLOPs-only pricing asymmetry favoring hashed n-gram tables over MoE.</figcaption>
+      <figcaption><strong>Figure 7.</strong> (a) Compute breakdown and noise-floor share across the three L0 sessions. (b) FLOPs-only pricing asymmetry favoring hashed n-gram tables over MoE.</figcaption>
     </figure>
 
     <h3 id="s3-4"><span class="no">3.4</span>Prior-Art Blindness and Gym-Side Static Verification</h3>
 
     <p>Self-reported lineage failed across the board: <strong>Opus 5.5 declared 0 / 81 <code>parent_ids</code></strong>, parallel sessions independently added hashed n-gram memory to AttnRes-Canon, and Hydra, N-gram and Gated retained <strong>46%–62%</strong> of AttnRes-Canon's rename-proof source fingerprints even when rewritten from scratch.</p>
 
-    <p>We built a <strong>Gym-side static <code>prior_art</code> checker</strong> that parses uploaded packages as text (never executing code) across four signals against an index of <strong>50 repository methods</strong>, <strong>6,446 community papers</strong>, and <strong>776 source files from 6 public repos</strong>, combined with <code>read_reference</code> logging (Table 5, Figure 7).</p>
+    <p>We built a <strong>Gym-side static <code>prior_art</code> checker</strong> that parses uploaded packages as text (never executing code) across four signals against an index of <strong>50 repository methods</strong>, <strong>6,446 community papers</strong>, and <strong>776 source files from 6 public repos</strong>, combined with <code>read_reference</code> logging (Table 5, Figure 8).</p>
 
     <figure class="tbl wide" id="tab-prior-art">
       <figcaption><strong>Table 5.</strong> Gym-side prior-art verdicts when overlap is flagged. Reuse is never refused; hiding it is.</figcaption>
@@ -465,7 +470,7 @@
 
     <figure class="wide" id="fig-prior-art">
       <div class="fig-body" data-figure="prior-art-flow"></div>
-      <figcaption><strong>Figure 7.</strong> (a) Four static signals and verdicts. (b) 10-session backtest (261 packages, 50 source trees).</figcaption>
+      <figcaption><strong>Figure 8.</strong> (a) Four static signals and verdicts. (b) 10-session backtest (261 packages, 50 source trees).</figcaption>
     </figure>
 
     <ul>
@@ -475,11 +480,11 @@
 
     <h3 id="s3-5"><span class="no">3.5</span>Freedom vs. Friction — and Two Accounting Loopholes</h3>
 
-    <p>Sweeping <strong>106 PyTorch operators</strong> and <strong>19 unconventional probes</strong> showed <strong>structural freedom is not the bottleneck</strong> (Figure 8): attention-free mixers, half-sequence downsampling and bottleneck blocks already pass admission, yet zero sessions tried them.</p>
+    <p>Sweeping <strong>106 PyTorch operators</strong> and <strong>19 unconventional probes</strong> showed <strong>structural freedom is not the bottleneck</strong> (Figure 9): attention-free mixers, half-sequence downsampling and bottleneck blocks already pass admission, yet zero sessions tried them.</p>
 
     <figure class="wide" id="fig-freedom">
       <div class="fig-body" data-figure="freedom-ledger"></div>
-      <figcaption><strong>Figure 8.</strong> (a) Cost-ledger coverage across 106 PyTorch ops. (b) Outcomes of 19 unconventional architecture probes.</figcaption>
+      <figcaption><strong>Figure 9.</strong> (a) Cost-ledger coverage across 106 PyTorch ops. (b) Outcomes of 19 unconventional architecture probes.</figcaption>
     </figure>
 
     <ul>

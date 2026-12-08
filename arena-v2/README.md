@@ -12,7 +12,7 @@ static prior-art checking, pre-registered 4K indicator mining, and freedom/ledge
 - `index.html` and `zh/index.html`: synchronized prose and tables sharing `styles.css`, `site.js`, `data.js` and
   `figures.js`.
 - `assets/`: observatory brand assets and Kalam fonts copied from `attnres-canon/` so the folder stays self-contained.
-- `figures.js`: draws the eight responsive, theme-aware, bilingual inline SVG figures from `window.BLOG_DATA`. Each
+- `figures.js`: draws the nine responsive, theme-aware, bilingual inline SVG figures from `window.BLOG_DATA`. Each
   animates once on scroll with a replay button and renders statically with reduced motion or in print.
 - `scripts/build_data.py` & `scripts/check_numbers.py`: regenerate `data.js` from verified Arena v2 records and verify
   every table cell and hygiene constraint across both language pages.

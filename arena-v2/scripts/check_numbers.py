@@ -1,4 +1,4 @@
-"""Verify every key table number and hygiene rule across arena-v2/index.html, arena-v2/zh/index.html, and data.js."""
+"""Verify every key table number, figure numbering, and hygiene rule across arena-v2/index.html, zh/index.html, and data.js."""
 import json
 import re
 from pathlib import Path
@@ -19,6 +19,18 @@ FORBID = re.compile(
 )
 FORBID_REMOVED = re.compile(r"gpt[-_\s]?6\.2|lexical[\s_-]+stream|2026-11-18-gpt-6-2-astra", re.I)
 
+EXPECTED_FIGS_ORDER = [
+    "gym-arch",
+    "session-loop",
+    "sessions-overview",
+    "formal-scatter",
+    "formal-trajectories",
+    "indicator-study",
+    "search-collapse",
+    "prior-art-flow",
+    "freedom-ledger",
+]
+
 
 def strip_tags(s):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", s)).strip()
@@ -36,6 +48,52 @@ def table_rows(html, tbl_id):
     return rows
 
 
+def check_figures_and_numbering(lang, html):
+    # 1. Check exact 9 figure containers in expected sequential order
+    figs = re.findall(r'data-figure="([^"]+)"', html)
+    assert figs == EXPECTED_FIGS_ORDER, f"[{lang}] Figure order mismatch: {figs} != {EXPECTED_FIGS_ORDER}"
+
+    # 2. Check sequential <figcaption> numbering (Figure 1..9 / 图 1..9) paired with each data-figure
+    fig_blocks = re.findall(
+        r'<figure\b[^>]*>.*?data-figure="([^"]+)".*?<figcaption>(.*?)</figcaption>.*?</figure>',
+        html,
+        re.S,
+    )
+    assert len(fig_blocks) == len(EXPECTED_FIGS_ORDER), (
+        f"[{lang}] Expected {len(EXPECTED_FIGS_ORDER)} figure captions, found {len(fig_blocks)}"
+    )
+    cap_pat = re.compile(r"^Figure (\d+)\.") if lang == "en" else re.compile(r"^图 (\d+)\.")
+    for idx, (fig_name, cap_html) in enumerate(fig_blocks, start=1):
+        assert fig_name == EXPECTED_FIGS_ORDER[idx - 1], (
+            f"[{lang}] Figure #{idx} container mismatch: {fig_name}"
+        )
+        cap_txt = strip_tags(cap_html)
+        m = cap_pat.match(cap_txt)
+        assert m and int(m.group(1)) == idx, (
+            f"[{lang}] Expected sequential caption #{idx}, got: {cap_txt[:40]!r}"
+        )
+
+    # 3. Check prose references outside <figcaption> match 1..9 sequentially with no off-by-one/stale numbers
+    prose = re.sub(r"<figcaption>.*?</figcaption>", "", html, flags=re.S)
+    prose_txt = strip_tags(prose)
+    ref_pat = (
+        re.compile(r"\bFigures?\s+(\d+)(?:[–-](\d+))?")
+        if lang == "en"
+        else re.compile(r"图\s*(\d+)(?:[–-](\d+))?")
+    )
+    cited = []
+    for m in ref_pat.finditer(prose_txt):
+        a = int(m.group(1))
+        b = int(m.group(2)) if m.group(2) else a
+        assert 1 <= a <= len(EXPECTED_FIGS_ORDER) and 1 <= b <= len(EXPECTED_FIGS_ORDER) and a <= b, (
+            f"[{lang}] Out-of-range prose figure reference: {m.group(0)!r}"
+        )
+        cited.extend(range(a, b + 1))
+    assert cited == list(range(1, len(EXPECTED_FIGS_ORDER) + 1)), (
+        f"[{lang}] Prose figure citations should cover 1..{len(EXPECTED_FIGS_ORDER)} in order, got {cited}"
+    )
+
+
 def check_page(lang, path):
     html = path.read_text(encoding="utf-8")
     # 1. Hygiene scan on visible text (strip href URLs so GitHub artifact links don't false-positive)
@@ -43,13 +101,8 @@ def check_page(lang, path):
     hits = FORBID.findall(no_links)
     assert not hits, f"[{lang}] Forbidden strings found: {set(hits)}"
 
-    # 2. Check all 8 figure containers exist
-    figs = set(re.findall(r'data-figure="([^"]+)"', html))
-    expected_figs = {
-        "gym-arch", "sessions-overview", "formal-scatter", "formal-trajectories",
-        "indicator-study", "search-collapse", "prior-art-flow", "freedom-ledger",
-    }
-    assert figs == expected_figs, f"[{lang}] Figure mismatch: {figs ^ expected_figs}"
+    # 2. Check all 9 figure containers, sequential captions, and prose references
+    check_figures_and_numbering(lang, html)
 
     # 3. Check Table 2 (3 formal L0 sessions) against data.js
     assert len(DATA["sessions"]) == 3, f"data.js expected 3 sessions, got {len(DATA['sessions'])}"
@@ -92,7 +145,7 @@ def check_page(lang, path):
     for must in ("1.96×10²⁰", "223", "244 / 261", "6,446", "776", "1.8"):
         assert must in html, f"[{lang}] missing expected prose stat: {must}"
 
-    print(f"[OK] {lang}: all tables (3 sessions), 8 figures, key prose stats and hygiene rules verified.")
+    print(f"[OK] {lang}: all tables (3 sessions), 9 figures (1..9 sequential + prose refs), key prose stats and hygiene rules verified.")
 
 
 def check_no_removed_records():

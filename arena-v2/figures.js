@@ -136,6 +136,44 @@
       },
       archLeg: ['Research loop (metered)', 'Sealed formal path', 'Trust boundary'],
 
+      // Fig 2: L0 session lifecycle & compute scale
+      loopAria: 'Five-stage autonomous L0 research loop and compute budget to scale',
+      loopBandTitle: 'Autonomous iteration loop',
+      loopBackNote: 'Agent chooses horizon, controls & stopping · no human approval',
+      loopBackNoteShort: 'Agent chooses horizon & stopping · no human approval',
+      loopTiers: { free: 'Free', metered: 'Metered', sealed: 'Sealed' },
+      loopStages: [
+        ['inspect', '01', 'Inspect', ['Read published runs', '& baseline code'], 'free',
+          [['Billing', 'Free (read-only API)'], ['Action', 'Inspect leaderboard & approved reference code']]],
+        ['package', '02', 'Package & Audit', ['Native Python plugin', 'static FLOPs ±1%'], 'free',
+          [['Billing', 'Free static shape audit'], ['Action', 'Upload plugin ZIP; check FLOPs within ±1%']]],
+        ['train', '03', 'Quote & Train', ['Reserve FLOPs', 'train & score on Dev'], 'metered',
+          [['Billing', 'Metered against 1.96×10²⁰ FLOPs wallet'], ['Feedback', 'Train + Dev BPB only (Val & CORE sealed)']]],
+        ['freeze', '04', 'Validate & Freeze', ['Full admission pass', 'finalize signed receipt'], 'metered',
+          [['Billing', 'Metered validation & reconciled ledger'], ['Action', 'Freeze one admitted candidate with finalize']]],
+        ['formal', '05', 'Formal Run', ['49.152B from scratch', 'Val BPB + CORE-22'], 'sealed',
+          [['Billing', 'Sealed · separate formal allocation'], ['Protocol', 'Fresh 46,875-update run → Val BPB + CORE-22']]],
+      ],
+      loopScaleTitle: 'Budget & horizon to scale (same formal LR schedule)',
+      loopFormalLbl: 'One formal run',
+      loopFormalSub: '46,875 upd · 49.152B tok',
+      loopFormalMob: 'One formal run · 46,875 upd (49.152B tok)',
+      loopFlat: 'Constant LR (0 → 16,406)',
+      loopDecay: 'Linear LR decay (16,406 → 46,875)',
+      loopFlatShort: 'Constant LR',
+      loopDecayShort: 'Linear LR decay',
+      loopWalletLbl: 'One L0 session wallet',
+      loopWalletSub: '1.96×10²⁰ FLOPs',
+      loopWalletMob: 'One L0 wallet · 1.96×10²⁰ FLOPs (≈ 39.7K upd)',
+      loopWalletInside: '≈ 39.7K upd (< 1 formal run)',
+      loopScreenNote: 'Actual screening (64–6,000 upd) · entirely in constant-LR prefix',
+      loopScreenNoteShort: 'Screening (64–6K upd) · entirely in constant-LR prefix',
+      loopBarTips: {
+        formal: ['One Formal Run', [['Total length', '46,875 updates (49.152B tokens)'], ['Constant LR', 'Updates 0 → 16,406 (35%)'], ['Linear decay', 'Updates 16,406 → 46,875 (65%)']]],
+        wallet: ['One L0 Session Wallet', [['Hard cap', '1.96×10²⁰ FLOPs (≈ 39.7K updates)'], ['Covers', 'All training, dev evals & failed jobs'], ['Actual screen', '64–6,000 updates (flat-LR prefix only)']]],
+      },
+      loopLeg: ['Free static checks', 'Metered research wallet (1.96×10²⁰ FLOPs)', 'Sealed formal run (46,875 updates)'],
+
       // Fig 2: Sessions overview
       sessAria: 'Three formal L0 autonomous sessions in Arena v2',
       sessTitle: 'Budget used (share of 1.96×10²⁰ FLOPs) · screening horizon · formal outcome',
@@ -404,6 +442,43 @@
         },
       },
       archLeg: ['研究回路（全额计费）', '封闭正式链路', '数据与信任边界'],
+
+      loopAria: '五阶段 L0 全自主研究闭环与等比例预算视野',
+      loopBandTitle: '全自主迭代回路',
+      loopBackNote: '步数、对照与停手全由 agent 自主决定 · 无人工审批',
+      loopBackNoteShort: '步数、对照与停手由 agent 自主决定 · 无人工审批',
+      loopTiers: { free: '免费', metered: '计费', sealed: '封闭' },
+      loopStages: [
+        ['inspect', '01', '查看历史', ['读取已发布榜单', '与获批参考代码'], 'free',
+          [['计费', '免费（只读 API）'], ['动作', '查看历史成绩与参考插件源码']]],
+        ['package', '02', '打包与审计', ['上传原生 Python 插件', '静态 FLOPs ±1%'], 'free',
+          [['计费', '免费纯形状静态审计'], ['动作', '打包上传插件，核验 FLOPs 在 ±1% 内']]],
+        ['train', '03', '报价与训练', ['预留算力额度', '仅在 Dev 上评估'], 'metered',
+          [['计费', '计入 1.96×10²⁰ FLOPs 预算账本'], ['反馈', '仅返回 Train + Dev BPB（Val 与 CORE 封闭）']]],
+        ['freeze', '04', '核验与冻结', ['通过完整准入核验', 'finalize 签发凭据'], 'metered',
+          [['计费', '计费准入校验并核销账本'], ['动作', '调用 finalize 冻结唯一候选并签发凭据']]],
+        ['formal', '05', '正式训练', ['49.152B 从头训练', 'Val BPB + CORE-22'], 'sealed',
+          [['计费', '封闭 · 独立正式训练预算'], ['协议', '从头跑满 46,875 步 → Val BPB + CORE-22']]],
+      ],
+      loopScaleTitle: '预算与筛选视野（按正式学习率调度等比例绘制）',
+      loopFormalLbl: '单次正式训练',
+      loopFormalSub: '46,875 步 · 49.152B tok',
+      loopFormalMob: '单次正式训练 · 46,875 步（49.152B tok）',
+      loopFlat: '恒定学习率（0 → 16,406）',
+      loopDecay: '线性退火（16,406 → 46,875）',
+      loopFlatShort: '恒定学习率',
+      loopDecayShort: '线性退火',
+      loopWalletLbl: '单会话 L0 预算',
+      loopWalletSub: '1.96×10²⁰ FLOPs',
+      loopWalletMob: '单会话 L0 预算 · 1.96×10²⁰ FLOPs（约 39.7K 步）',
+      loopWalletInside: '≈ 39.7K 步（不足一次正式训练）',
+      loopScreenNote: '实际筛选区间（64–6,000 步）· 全部落在恒定学习率前缀',
+      loopScreenNoteShort: '实际筛选（64–6K 步）· 全落在恒定学习率前缀',
+      loopBarTips: {
+        formal: ['单次正式训练', [['总长度', '46,875 步（49.152B token）'], ['恒定学习率', '0 → 16,406 步（前 35%）'], ['线性退火', '16,406 → 46,875 步（后 65%）']]],
+        wallet: ['单会话 L0 研究预算', [['硬性上限', '1.96×10²⁰ FLOPs（约 39.7K 步）'], ['覆盖范围', '全部训练、Dev 评估与失败任务'], ['实际筛选', '64–6,000 步（全在恒定学习率段）']]],
+      },
+      loopLeg: ['免费静态检查', '计费研究预算（1.96×10²⁰ FLOPs）', '封闭正式训练（46,875 步）'],
 
       sessAria: 'Arena v2 三个正式 L0 全自主会话总览',
       sessTitle: '预算消耗（占 1.96×10²⁰ FLOPs 比例）· 最长筛选步数 · 正式结果',
@@ -1085,6 +1160,318 @@
       [T.archLeg[0], C.blue, 'dash'],
       [T.archLeg[1], C.roseStrong, 'dash'],
       [T.archLeg[2], C.roseLine, 'band'],
+    ]));
+    ctx.loop(wrap, (on) => wrap.classList.toggle('is-paused', !on), () => wrap.classList.add('is-paused'));
+  }
+
+  // =========================================================================
+  // FIGURE 2: Autonomous L0 Research Lifecycle & Compute Scale
+  // =========================================================================
+  function drawSessionLoop(host, ctx) {
+    const C = palette();
+    const narrow = ctx.W < 640;
+    const W = narrow ? Math.max(ctx.W, 310) : Math.min(ctx.W, 804);
+    const H = narrow ? 632 : 358;
+
+    // Separate wrapper for .flowing loop-back so ctx.loop(wrap) never collides with ctx.timeline(svg).
+    const wrap = h('div', { class: 'flowing is-paused' });
+    host.appendChild(wrap);
+    const svg = svgRoot(W, H, T.loopAria);
+    wrap.appendChild(svg);
+    const tl = ctx.timeline(svg, 'session-loop');
+
+    const defs = s('defs', {}, svg);
+    for (const [id, col] of [['soft', C.soft], ['purple', C.purple], ['rose', C.roseStrong]]) {
+      const m = s('marker', {
+        id: `sl-arr-${id}`, viewBox: '0 0 8 8', refX: 6.5, refY: 4,
+        markerWidth: 6.5, markerHeight: 6.5, orient: 'auto',
+      }, defs);
+      s('path', { d: 'M0.5,0.8 L7.5,4 L0.5,7.2 z', fill: col }, m);
+    }
+
+    const tierStyle = {
+      free: { fill: C.surface, stroke: C.blueLine, badgeBg: C.blueSoft, badgeInk: C.blue, numBg: C.blue, numInk: C.onFill, sw: 1.25 },
+      metered: { fill: C.surface, stroke: C.purple, badgeBg: C.purpleSoft, badgeInk: C.purple, numBg: C.purple, numInk: C.onFill, sw: 1.45 },
+      sealed: { fill: C.roseSoft, stroke: C.roseStrong, badgeBg: C.surface, badgeInk: C.rose, numBg: C.roseStrong, numInk: C.onFill, sw: 1.5 },
+    };
+
+    const drawStageCard = (stage, b) => {
+      const [key, num, title, lines, tier, tipRows] = stage;
+      const st_ = tierStyle[tier];
+      const g = s('g', { class: 'node', 'data-key': key }, svg);
+      s('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 10, fill: st_.fill, stroke: st_.stroke, 'stroke-width': st_.sw }, g);
+
+      // Step number badge on left
+      s('rect', { x: b.x + 9, y: b.y + 9, width: 22, height: 16, rx: 8, fill: st_.numBg }, g);
+      st(g, b.x + 20, b.y + 20.5, num, { fill: st_.numInk, 'font-size': 9.4, 'font-weight': 700, 'text-anchor': 'middle' });
+
+      // Cost-tier pill on right
+      const tierStr = T.loopTiers[tier];
+      const tTxt = st(g, 0, b.y + 20.2, tierStr, { fill: st_.badgeInk, 'font-size': 9.2, 'font-weight': 650, 'text-anchor': 'middle' });
+      const tw = Math.max(36, Math.ceil((tTxt.getComputedTextLength ? tTxt.getComputedTextLength() : 36) + 12));
+      const tx = b.x + b.w - 9 - tw;
+      const pill = s('rect', { x: tx, y: b.y + 9, width: tw, height: 16, rx: 8, fill: st_.badgeBg, stroke: st_.stroke, 'stroke-width': 0.8 }, g);
+      g.insertBefore(pill, tTxt);
+      tTxt.setAttribute('x', tx + tw / 2);
+
+      if (!narrow) {
+        const titleN = st(g, b.x + 10, b.y + 44, title, { fill: C.ink, 'font-size': 12, 'font-weight': 650 });
+        fit(titleN, b.w - 18);
+        lines.forEach((ln, k) => {
+          const lN = st(g, b.x + 10, b.y + 61 + k * 15, ln, { fill: C.muted, 'font-size': 10.3 });
+          fit(lN, b.w - 18);
+        });
+      } else {
+        const titleN = st(g, b.x + 37, b.y + 21, title, { fill: C.ink, 'font-size': 11.8, 'font-weight': 650 });
+        fit(titleN, Math.max(70, tx - (b.x + 42)));
+        const subLine = lines[1] && lines[1].startsWith('&') ? lines.join(' ') : lines.join(' · ');
+        const lN = st(g, b.x + 10, b.y + 44, subLine, { fill: C.muted, 'font-size': 10.2 });
+        fit(lN, b.w - 20);
+      }
+
+      const hit = s('rect', { class: 'hit', x: b.x, y: b.y, width: b.w, height: b.h, rx: 10, fill: 'transparent' }, g);
+      const col = tier === 'free' ? C.blue : tier === 'metered' ? C.purple : C.roseStrong;
+      hit.addEventListener('pointerenter', (ev) => {
+        svg.classList.add('has-focus');
+        const linked = new Set([key]);
+        svg.querySelectorAll('.edge').forEach((e) => {
+          const on = e.dataset.a === key || e.dataset.b === key;
+          e.classList.toggle('is-focus', on);
+          if (on) { linked.add(e.dataset.a); linked.add(e.dataset.b); }
+        });
+        svg.querySelectorAll('.node').forEach((nd) => nd.classList.toggle('is-focus', linked.has(nd.dataset.key)));
+        showTip(ev, `${num} ${title}`, tipRows.map(([k_, v_], j) => ({ label: k_, value: v_, color: j === 0 ? col : undefined })));
+      });
+      hit.addEventListener('pointermove', moveTip);
+      hit.addEventListener('pointerleave', () => { clearFocus(svg); hideTip(); });
+      return g;
+    };
+
+    let scaleTop;
+    if (!narrow) {
+      const GAP = Math.round(clamp(W * 0.022, 14, 18));
+      const CW = Math.floor((W - 4 * GAP - 8) / 5);
+      const startX = Math.floor((W - (5 * CW + 4 * GAP)) / 2);
+      const TOP = 30, CH = 88;
+      const boxes = T.loopStages.map((_, i) => ({ x: startX + i * (CW + GAP), y: TOP, w: CW, h: CH }));
+
+      // Autonomous iteration loop backdrop enclosing Stages 02 & 03 + loop-back curve
+      const bandX = boxes[1].x - 7, bandW = boxes[2].x + CW + 7 - bandX;
+      const bandG = s('g', {}, svg);
+      s('rect', { x: bandX, y: 4, width: bandW, height: CH + 52, rx: 12, fill: C.purple, 'fill-opacity': 0.065, stroke: C.purpleLine, 'stroke-width': 1, 'stroke-dasharray': '4 3' }, bandG);
+      st(bandG, bandX + 10, 20, T.loopBandTitle, { fill: C.purple, 'font-size': 10.2, 'font-weight': 650 });
+      tl.fade(bandG, 0, 340);
+
+      // Forward arrows & cards
+      boxes.forEach((b, i) => {
+        const card = drawStageCard(T.loopStages[i], b);
+        tl.fade(card, 70 + i * 115, 360, 5);
+        if (i < 4) {
+          const next = boxes[i + 1];
+          const isSealedEdge = i === 3;
+          const eG = s('g', { class: 'edge', 'data-a': T.loopStages[i][0], 'data-b': T.loopStages[i + 1][0] }, svg);
+          s('path', {
+            d: `M${b.x + b.w + 2},${b.y + b.h / 2} L${next.x - 5},${next.y + next.h / 2}`,
+            fill: 'none', stroke: isSealedEdge ? C.roseStrong : C.soft, 'stroke-width': 1.5,
+            'marker-end': `url(#sl-arr-${isSealedEdge ? 'rose' : 'soft'})`,
+          }, eG);
+          tl.fade(eG, 150 + i * 115, 280);
+        }
+      });
+
+      // Flowing dashed loop-back from Stage 03 (Quote & Train) -> Stage 02 (Package & Audit)
+      const from = boxes[2], to = boxes[1], R = 7, dropY = TOP + CH + 17;
+      const xStart = from.x + CW / 2, xEnd = to.x + CW / 2;
+      const backD = `M${xStart},${TOP + CH + 1} V${dropY - R} Q${xStart},${dropY} ${xStart - R},${dropY} H${xEnd + R} Q${xEnd},${dropY} ${xEnd},${dropY - R} V${TOP + CH + 5}`;
+      const backG = s('g', { class: 'edge', 'data-a': 'train', 'data-b': 'package' }, svg);
+      s('path', { d: backD, fill: 'none', stroke: C.purple, 'stroke-width': 1.5, opacity: 0.35, 'marker-end': 'url(#sl-arr-purple)' }, backG);
+      s('path', { class: 'flow', d: backD, fill: 'none', stroke: C.purple, 'stroke-width': 2.0, 'stroke-linecap': 'round' }, backG);
+      const backLbl = st(svg, (xStart + xEnd) / 2, TOP + CH + 42, T.loopBackNote, {
+        fill: C.soft, 'font-size': 10.6, 'font-weight': 500, 'text-anchor': 'middle',
+      });
+      fit(backLbl, W - 24);
+      tl.fade([backG, backLbl], 560, 380);
+
+      s('line', { x1: 4, y1: 174, x2: W - 4, y2: 174, stroke: C.grid, 'stroke-width': 1 }, svg);
+      scaleTop = 182;
+    } else {
+      const CW = W - 42, CH = 58, GAPY = 14;
+      const yPos = [6, 114, 186, 272, 344];
+      const boxes = yPos.map((y) => ({ x: 8, y, w: CW, h: CH }));
+
+      // Autonomous iteration loop backdrop enclosing Stages 02 & 03
+      const bandG = s('g', {}, svg);
+      s('rect', { x: 2, y: 78, width: W - 4, height: 178, rx: 12, fill: C.purple, 'fill-opacity': 0.065, stroke: C.purpleLine, 'stroke-width': 1, 'stroke-dasharray': '4 3' }, bandG);
+      st(bandG, 10, 93, T.loopBandTitle, { fill: C.purple, 'font-size': 10, 'font-weight': 650 });
+      const bSub = st(bandG, 10, 106, T.loopBackNoteShort, { fill: C.muted, 'font-size': 9.4 });
+      fit(bSub, W - 20);
+      tl.fade(bandG, 0, 320);
+
+      boxes.forEach((b, i) => {
+        const card = drawStageCard(T.loopStages[i], b);
+        tl.fade(card, 60 + i * 100, 340, 4);
+        if (i < 4) {
+          const next = boxes[i + 1];
+          const isSealedEdge = i === 3;
+          const midX = b.x + b.w / 2;
+          const endY = i === 0 ? 74 : next.y - 4;
+          const eG = s('g', { class: 'edge', 'data-a': T.loopStages[i][0], 'data-b': T.loopStages[i + 1][0] }, svg);
+          s('path', {
+            d: `M${midX},${b.y + b.h + 1} L${midX},${endY}`,
+            fill: 'none', stroke: isSealedEdge ? C.roseStrong : C.soft, 'stroke-width': 1.4,
+            'marker-end': `url(#sl-arr-${isSealedEdge ? 'rose' : 'soft'})`,
+          }, eG);
+          tl.fade(eG, 130 + i * 100, 260);
+        }
+      });
+
+      // Flowing loop-back up the right gutter from Stage 03 -> Stage 02
+      const from = boxes[2], to = boxes[1], R = 7, gx = W - 12;
+      const y1 = from.y + CH / 2, y2 = to.y + CH / 2;
+      const backD = `M${from.x + CW + 1},${y1} H${gx - R} Q${gx},${y1} ${gx},${y1 - R} V${y2 + R} Q${gx},${y2} ${gx - R},${y2} H${to.x + CW + 5}`;
+      const backG = s('g', { class: 'edge', 'data-a': 'train', 'data-b': 'package' }, svg);
+      s('path', { d: backD, fill: 'none', stroke: C.purple, 'stroke-width': 1.4, opacity: 0.35, 'marker-end': 'url(#sl-arr-purple)' }, backG);
+      s('path', { class: 'flow', d: backD, fill: 'none', stroke: C.purple, 'stroke-width': 2.0, 'stroke-linecap': 'round' }, backG);
+      tl.fade(backG, 480, 360);
+
+      s('line', { x1: 4, y1: 418, x2: W - 4, y2: 418, stroke: C.grid, 'stroke-width': 1 }, svg);
+      scaleTop = 428;
+    }
+
+    // ---- Bottom half: Budget & Horizon to Scale (0 -> 46,875 updates) ----
+    const LAST = 46875, DECAY = 16406, WALLET = 39700, SCREEN0 = 64, SCREEN1 = 6000;
+    const padL = narrow ? 8 : 172, padR = narrow ? 8 : 14;
+    const trackW = Math.max(180, W - padL - padR);
+    const xS = linear(0, LAST, padL, padL + trackW);
+    const decayX = xS(DECAY), walletX = xS(WALLET), scr0 = xS(SCREEN0), scr1 = xS(SCREEN1);
+
+    const scaleHead = st(svg, narrow ? 8 : 4, scaleTop + 14, T.loopScaleTitle, {
+      fill: C.ink, 'font-size': narrow ? 11.4 : 12, 'font-weight': 650,
+    });
+    fit(scaleHead, W - 16);
+
+    const bar1Y = narrow ? scaleTop + 56 : scaleTop + 40;
+    const barH = narrow ? 22 : 24;
+    const bar2Y = narrow ? bar1Y + 48 : bar1Y + 42;
+    const axisY = narrow ? bar2Y + 54 : bar2Y + 56;
+
+    // Formal Run bar (Bar 1)
+    const formalG = s('g', { class: 'node', 'data-key': 'bar-formal' }, svg);
+    if (!narrow) {
+      const fLbl = st(formalG, 4, bar1Y + 10, T.loopFormalLbl, { fill: C.ink, 'font-size': 11.4, 'font-weight': 650 });
+      fit(fLbl, padL - 14);
+      const fSub = st(formalG, 4, bar1Y + 23, T.loopFormalSub, { fill: C.muted, 'font-size': 9.8 });
+      fit(fSub, padL - 14);
+    } else {
+      const fMob = st(formalG, padL, bar1Y - 22, T.loopFormalMob, { fill: C.ink, 'font-size': 10.8, 'font-weight': 650 });
+      fit(fMob, trackW);
+    }
+    const flatLbl = st(formalG, (padL + decayX) / 2, bar1Y - 6, narrow ? T.loopFlatShort : T.loopFlat, {
+      fill: C.blue, 'font-size': 9.6, 'font-weight': 600, 'text-anchor': 'middle',
+    });
+    fit(flatLbl, decayX - padL - 6);
+    const decLbl = st(formalG, (decayX + padL + trackW) / 2, bar1Y - 6, narrow ? T.loopDecayShort : T.loopDecay, {
+      fill: C.rose, 'font-size': 9.6, 'font-weight': 600, 'text-anchor': 'middle',
+    });
+    fit(decLbl, padL + trackW - decayX - 6);
+
+    const cp1 = s('clipPath', { id: 'sl-formal-clip' }, defs);
+    const cp1Rect = s('rect', { x: padL - 1, y: bar1Y - 2, width: trackW + 2, height: barH + 4 }, cp1);
+    const fBarWrap = s('g', { 'clip-path': 'url(#sl-formal-clip)' }, formalG);
+    s('rect', { x: padL, y: bar1Y, width: decayX - padL, height: barH, rx: 4, fill: C.blueSoft, stroke: C.blueLine, 'stroke-width': 1.1 }, fBarWrap);
+    s('rect', { x: decayX, y: bar1Y, width: padL + trackW - decayX, height: barH, rx: 4, fill: C.roseSoft, stroke: C.roseLine, 'stroke-width': 1.1 }, fBarWrap);
+    tl.growWidth(cp1Rect, trackW + 2, 620, 620);
+
+    const hitFormal = s('rect', { class: 'hit', x: padL, y: bar1Y - 4, width: trackW, height: barH + 8, fill: 'transparent' }, formalG);
+    hoverMark(svg, hitFormal, 'bar-formal', () => ({
+      title: T.loopBarTips.formal[0],
+      rows: T.loopBarTips.formal[1].map(([k_, v_], j) => ({ label: k_, value: v_, color: j === 1 ? C.blue : j === 2 ? C.roseStrong : undefined })),
+    }), '.node');
+
+    // L0 Session Wallet bar (Bar 2)
+    const walletG = s('g', { class: 'node', 'data-key': 'bar-wallet' }, svg);
+    if (!narrow) {
+      const wLbl = st(walletG, 4, bar2Y + 10, T.loopWalletLbl, { fill: C.ink, 'font-size': 11.4, 'font-weight': 650 });
+      fit(wLbl, padL - 14);
+      const wSub = st(walletG, 4, bar2Y + 23, T.loopWalletSub, { fill: C.muted, 'font-size': 9.8 });
+      fit(wSub, padL - 14);
+    } else {
+      const wMob = st(walletG, padL, bar2Y - 7, T.loopWalletMob, { fill: C.ink, 'font-size': 10.8, 'font-weight': 650 });
+      fit(wMob, trackW);
+    }
+    // Full-scale backdrop so < 1 formal run gap is immediately clear
+    s('rect', { x: padL, y: bar2Y, width: trackW, height: barH, rx: 4, fill: C.wash }, walletG);
+    const wWidth = walletX - padL;
+    const wBar = s('rect', { x: padL, y: bar2Y, width: wWidth, height: barH, rx: 4, fill: C.purpleSoft, stroke: C.purple, 'stroke-width': 1.3 }, walletG);
+    tl.growWidth(wBar, wWidth, 780, 600);
+
+    // Screening window highlight (64 -> 6,000 updates) inside constant-LR prefix
+    const scrW = Math.max(8, scr1 - scr0);
+    const scrBar = s('rect', { x: scr0, y: bar2Y + 2, width: scrW, height: barH - 4, rx: 3, fill: C.s1 }, walletG);
+    tl.growWidth(scrBar, scrW, 960, 420);
+
+    if (!narrow) {
+      const insideLbl = st(walletG, walletX - 7, bar2Y + 15.5, T.loopWalletInside, {
+        fill: C.purple, 'font-size': 9.8, 'font-weight': 650, 'text-anchor': 'end',
+      });
+      fit(insideLbl, walletX - scr1 - 14);
+      tl.fade(insideLbl, 1140, 340);
+    }
+
+    // Callout linking screening highlight to flat-LR note
+    const scrNoteG = s('g', { 'pointer-events': 'none' }, walletG);
+    const scrMid = scr0 + scrW / 2;
+    if (!narrow) {
+      s('path', { d: `M${scrMid.toFixed(1)},${bar2Y + barH + 1} V${bar2Y + barH + 15} H${(scr1 + 8).toFixed(1)}`, fill: 'none', stroke: C.s1, 'stroke-width': 1.2 }, scrNoteG);
+      const scrLbl = st(scrNoteG, scr1 + 12, bar2Y + barH + 18.5, T.loopScreenNote, Object.assign({
+        fill: C.s1, 'font-size': 10.3, 'font-weight': 600,
+      }, haloAttrs(C, 3)));
+      fit(scrLbl, padL + trackW - (scr1 + 14));
+    } else {
+      s('path', { d: `M${scrMid.toFixed(1)},${bar2Y + barH + 1} V${bar2Y + barH + 12}`, fill: 'none', stroke: C.s1, 'stroke-width': 1.2 }, scrNoteG);
+      const scrLbl = st(scrNoteG, padL, bar2Y + barH + 24, T.loopScreenNoteShort, Object.assign({
+        fill: C.s1, 'font-size': 9.9, 'font-weight': 600,
+      }, haloAttrs(C, 2.8)));
+      fit(scrLbl, trackW);
+    }
+    tl.fade(scrNoteG, 1180, 360);
+
+    const hitWallet = s('rect', { class: 'hit', x: padL, y: bar2Y - 4, width: trackW, height: barH + 8, fill: 'transparent' }, walletG);
+    hoverMark(svg, hitWallet, 'bar-wallet', () => ({
+      title: T.loopBarTips.wallet[0],
+      rows: T.loopBarTips.wallet[1].map(([k_, v_], j) => ({ label: k_, value: v_, color: j === 0 ? C.purple : j === 2 ? C.s1 : undefined })),
+    }), '.node');
+
+    // Vertical phase boundary line at update 16,406: drawn after both bars so dashes sit crisply over Bar 1 and Bar 2;
+    // split into two bar-only segments on narrow so it never crosses Bar 2's title row.
+    const phaseD = narrow
+      ? `M${decayX.toFixed(1)},${bar1Y - 2} V${bar1Y + barH + 3} M${decayX.toFixed(1)},${bar2Y - 2} V${bar2Y + barH + 4}`
+      : `M${decayX.toFixed(1)},${bar1Y - 2} V${bar2Y + barH + 4}`;
+    const phaseLine = s('path', {
+      d: phaseD, fill: 'none', stroke: C.rose, 'stroke-width': 1.2, 'stroke-dasharray': '3 3', opacity: 0.72, 'pointer-events': 'none',
+    }, svg);
+    tl.fade(phaseLine, 920, 340);
+
+    // Shared update axis
+    s('line', { x1: padL, y1: axisY, x2: padL + trackW, y2: axisY, stroke: C.axis }, svg);
+    const ticks = narrow
+      ? [[0, '0'], [SCREEN1, '6K'], [DECAY, '16.4K'], [LAST, '46,875']]
+      : [[0, '0'], [SCREEN1, '6K'], [DECAY, '16.4K'], [WALLET, '39.7K'], [LAST, '46,875']];
+    ticks.forEach(([val, lbl]) => {
+      const gx = xS(val);
+      s('line', { x1: gx, y1: axisY, x2: gx, y2: axisY + 4, stroke: C.axis }, svg);
+      st(svg, gx, axisY + 16, lbl, {
+        fill: val === WALLET ? C.purple : C.muted,
+        'font-size': 10.2, 'font-weight': val === WALLET ? 600 : 400,
+        'text-anchor': val === 0 ? 'start' : val === LAST ? 'end' : 'middle',
+      });
+    });
+    st(svg, padL + trackW / 2, H - 5, T.trajX, { fill: C.muted, 'font-size': 10.6, 'text-anchor': 'middle' });
+
+    host.appendChild(legend([
+      [T.loopLeg[0], C.blue, 'rect'],
+      [T.loopLeg[1], C.purple, 'rect'],
+      [T.loopLeg[2], C.roseStrong, 'rect'],
     ]));
     ctx.loop(wrap, (on) => wrap.classList.toggle('is-paused', !on), () => wrap.classList.add('is-paused'));
   }
@@ -2242,6 +2629,7 @@
   // ---------- render engine ----------
   const FIGURES = {
     'gym-arch': drawGymArch,
+    'session-loop': drawSessionLoop,
     'sessions-overview': drawSessions,
     'formal-scatter': drawScatter,
     'formal-trajectories': drawTrajectories,
@@ -2250,7 +2638,7 @@
     'prior-art-flow': drawPriorArt,
     'freedom-ledger': drawFreedom,
   };
-  const NO_REPLAY = new Set(); // All 8 figures have clean entrance timelines and replay seamlessly.
+  const NO_REPLAY = new Set(); // All 9 figures have clean entrance timelines and replay seamlessly.
   const state = new WeakMap();
 
   const watcher = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {

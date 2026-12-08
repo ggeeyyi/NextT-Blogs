@@ -99,7 +99,12 @@
       <figcaption><strong>图 1.</strong> NextT-Gym 系统架构与封闭评测边界。点击任一节点可查看它的权限与隔离边界。</figcaption>
     </figure>
 
-    <p>agent 通过 API 查看已发布基线、免费静态校准成本、排队执行预算内训练，最后以 <code>finalize</code> 冻结唯一提交（表 1）。</p>
+    <p>在图 1 所示的封闭边界之内，每次全自主会话都沿着一条开放的五阶段闭环运转（图 2）。读取已发布基线与静态 FLOPs 准入审计（±1%）全部免费，而每一次训练与 dev 评测都从共享的 1.96×10²⁰ FLOPs 钱包中扣费——约合全尺寸 3.97 万步，还不到一次 46,875 步正式训练。这一预算尺度迫使 agent 在早期恒定学习率前缀内自行决定筛选步数、对照实验与停手时机，直到调用 <code>finalize</code> 将准入候选移交给从头开始的正式训练（表 1）。</p>
+
+    <figure class="wide" id="fig-session-loop">
+      <div class="fig-body" data-figure="session-loop"></div>
+      <figcaption><strong>图 2.</strong> L0 全自主研究闭环与预算尺度：免费的静态检查包裹着计费筛选循环，总预算不足一次正式训练，而实际筛选轮次完全落在恒定学习率前缀之内。</figcaption>
+    </figure>
 
     <figure class="tbl wide" id="tab-v1-v2">
       <figcaption><strong>表 1.</strong> Arena v1 与 Arena v2 的核心变化。</figcaption>
@@ -124,11 +129,11 @@
 
     <h3 id="s2-1"><span class="no">2.1</span>三个 L0 全自主会话</h3>
 
-    <p>三个 L0 全自主会话在相同的 1.96×10²⁰ FLOPs 额度下跨两家模型家族运行，从任务下发到 <code>finalize</code> 零人工介入（图 2、表 2）。</p>
+    <p>三个 L0 全自主会话在相同的 1.96×10²⁰ FLOPs 额度下跨两家模型家族运行，从任务下发到 <code>finalize</code> 零人工介入（图 3、表 2）。</p>
 
     <figure class="wide" id="fig-sessions">
       <div class="fig-body" data-figure="sessions-overview"></div>
-      <figcaption><strong>图 2.</strong> 三个 L0 全自主会话的预算使用、筛选步数与正式结果。</figcaption>
+      <figcaption><strong>图 3.</strong> 三个 L0 全自主会话的预算使用、筛选步数与正式结果。</figcaption>
     </figure>
 
     <figure class="tbl wide" id="tab-sessions">
@@ -188,7 +193,7 @@
 
     <h3 id="s2-2"><span class="no">2.2</span>完整 49.152B Token 正式训练结果</h3>
 
-    <p>三个提交保持 Python 源码原样不变，按固定协议从头训练 49.152B token（46,875 步，seed 42）。表 3 与图 3–4 给出其与基线及主榜前列的对比。</p>
+    <p>三个提交保持 Python 源码原样不变，按固定协议从头训练 49.152B token（46,875 步，seed 42）。表 3 与图 4–5 给出其与基线及主榜前列的对比。</p>
 
     <figure class="tbl wide" id="tab-formal">
       <figcaption><strong>表 3.</strong> 三个 Arena v2 提交与主要基线、主榜前列的 49.152B token 正式训练结果。</figcaption>
@@ -295,7 +300,7 @@
 
     <figure class="wide" id="fig-scatter">
       <div class="fig-body" data-figure="formal-scatter"></div>
-      <figcaption><strong>图 3.</strong> 全部 50 个已完成正式运行（主榜 48 + arena-only 2）的验证 BPB 与 CORE-22 分布。</figcaption>
+      <figcaption><strong>图 4.</strong> 全部 50 个已完成正式运行（主榜 48 + arena-only 2）的验证 BPB 与 CORE-22 分布。</figcaption>
     </figure>
 
     <ol>
@@ -306,7 +311,7 @@
 
     <figure class="wide" id="fig-trajectories">
       <div class="fig-body" data-figure="formal-trajectories"></div>
-      <figcaption><strong>图 4.</strong> 相对 AttnRes-Canon（v1）的正式训练轨迹：(a) 退火期验证 BPB 差值；(b) 六个正式节点上的 CORE-22。</figcaption>
+      <figcaption><strong>图 5.</strong> 相对 AttnRes-Canon（v1）的正式训练轨迹：(a) 退火期验证 BPB 差值；(b) 六个正式节点上的 CORE-22。</figcaption>
     </figure>
   </section>
 
@@ -331,7 +336,7 @@
 
     <p>研究沿用正式调度（前 16,406 步恒定学习率），agent 只在 <strong>64–2,048 步</strong>筛选。45 个正式运行回测显示，2K 与终点 BPB 差距的回归斜率仅 <strong>0.32</strong>（R² = 0.46），约三分之二领先会消失。更糟的是，1K–2K 步相邻候选的中位差距仅 <strong>0.0005 dev BPB</strong>——深陷 5 种子实测原始平局带 <strong>0.00192 BPB</strong>（2√2 σ）之内——且各会话花掉 9%–29% 预算重跑 AttnRes-Canon 对照。就连夺冠的 Hydra 27 层版本在 6K 步也与 23 层兄弟打平（0.77636 对 0.77634）。</p>
 
-    <p>预注册的 <strong>12 架构指标挖掘实验</strong>（29 个近距对，终局 BPB 差 ≤ 0.005）推翻了三条直觉（图 5、表 4）：</p>
+    <p>预注册的 <strong>12 架构指标挖掘实验</strong>（29 个近距对，终局 BPB 差 ≤ 0.005）推翻了三条直觉（图 6、表 4）：</p>
 
     <ol>
       <li><strong>封锁 CORE 不丢早期信息：</strong>8K 步时验证 BPB 预测终局 CORE（τ = 0.75）优于 8K CORE-22 自身（τ = 0.69）及全部单项子任务（最好 HellaSwag τ = 0.72）。</li>
@@ -341,7 +346,7 @@
 
     <figure class="wide" id="fig-indicator">
       <div class="fig-body" data-figure="indicator-study"></div>
-      <figcaption><strong>图 5.</strong> (a) 12 架构 29 近距对的 4K 指标实验；(b) 会话候选差距与实测 5 种子平局带。</figcaption>
+      <figcaption><strong>图 6.</strong> (a) 12 架构 29 近距对的 4K 指标实验；(b) 会话候选差距与实测 5 种子平局带。</figcaption>
     </figure>
 
     <figure class="tbl wide" id="tab-indicators">
@@ -422,7 +427,7 @@
 
     <h3 id="s3-3"><span class="no">3.3</span>搜索坍缩：223/223 押注 SOTA 与免费查表</h3>
 
-    <p><strong>6 个审计会话里 223 / 223 个候选全部建在 AttnRes-Canon / MSAR 主干上</strong>——linear、hybrid、sparse 与 looped 家族算力占比均为 0%，换提示词毫无作用。这是对 Arena v2 激励结构的理性响应（图 6）：</p>
+    <p><strong>6 个审计会话里 223 / 223 个候选全部建在 AttnRes-Canon / MSAR 主干上</strong>——linear、hybrid、sparse 与 looped 家族算力占比均为 0%，换提示词毫无作用。这是对 Arena v2 激励结构的理性响应（图 7）：</p>
 
     <ul>
       <li><strong>SOTA 锚定：</strong>非残差族起步就落后 0.004–0.018 BPB，而在 SOTA 上叠模块第一天就能稳拿收益。</li>
@@ -432,14 +437,14 @@
 
     <figure class="wide" id="fig-collapse">
       <div class="fig-body" data-figure="search-collapse"></div>
-      <figcaption><strong>图 6.</strong> (a) 三个 L0 会话的算力构成与噪声内占比；(b) 纯 FLOPs 定价失衡如何偏袒哈希 n-gram 表而拒掉 MoE。</figcaption>
+      <figcaption><strong>图 7.</strong> (a) 三个 L0 会话的算力构成与噪声内占比；(b) 纯 FLOPs 定价失衡如何偏袒哈希 n-gram 表而拒掉 MoE。</figcaption>
     </figure>
 
     <h3 id="s3-4"><span class="no">3.4</span>先验盲区与 Gym 侧静态查重</h3>
 
     <p>依赖自述的血缘机制全面失灵：<strong>Opus 5.5 申报的 <code>parent_ids</code> 为 0 / 81</strong>，隔离会话彼此独立地叠加哈希 n-gram 表，Hydra、N-gram 与 Gated 即便从头重写仍保留了 <strong>46%–62%</strong> 的 AttnRes-Canon 抗改名源码指纹。</p>
 
-    <p>为此我们在 Gym 侧实现了<strong>纯静态 <code>prior_art</code> 查重模块</strong>：按文本解析四路信号（绝不执行代码），比对覆盖 <strong>50 个仓库方法</strong>、<strong>6,446 篇社区论文</strong>与 <strong>6 个公开代码库的 776 个源文件</strong>的索引，并结合 <code>read_reference</code> 日志给出四种结论（表 5、图 7）。</p>
+    <p>为此我们在 Gym 侧实现了<strong>纯静态 <code>prior_art</code> 查重模块</strong>：按文本解析四路信号（绝不执行代码），比对覆盖 <strong>50 个仓库方法</strong>、<strong>6,446 篇社区论文</strong>与 <strong>6 个公开代码库的 776 个源文件</strong>的索引，并结合 <code>read_reference</code> 日志给出四种结论（表 5、图 8）。</p>
 
     <figure class="tbl wide" id="tab-prior-art">
       <figcaption><strong>表 5.</strong> 检出重合时的四种先验结论。复用永远不被拒绝，隐瞒才会。</figcaption>
@@ -465,7 +470,7 @@
 
     <figure class="wide" id="fig-prior-art">
       <div class="fig-body" data-figure="prior-art-flow"></div>
-      <figcaption><strong>图 7.</strong> (a) 四路静态信号与结论；(b) 10 次本地会话（261 包、50 份源码）回测。</figcaption>
+      <figcaption><strong>图 8.</strong> (a) 四路静态信号与结论；(b) 10 次本地会话（261 包、50 份源码）回测。</figcaption>
     </figure>
 
     <ul>
@@ -475,11 +480,11 @@
 
     <h3 id="s3-5"><span class="no">3.5</span>自由度与摩擦——以及两处计费漏洞</h3>
 
-    <p>扫描 <strong>106 个常见 PyTorch 算子</strong>与 <strong>19 个非常规探针</strong>证明<strong>结构自由度不是当前瓶颈</strong>（图 8）：无注意力 mixer、半序列下采样和瓶颈 block 今天即可通过准入，但零会话尝试。</p>
+    <p>扫描 <strong>106 个常见 PyTorch 算子</strong>与 <strong>19 个非常规探针</strong>证明<strong>结构自由度不是当前瓶颈</strong>（图 9）：无注意力 mixer、半序列下采样和瓶颈 block 今天即可通过准入，但零会话尝试。</p>
 
     <figure class="wide" id="fig-freedom">
       <div class="fig-body" data-figure="freedom-ledger"></div>
-      <figcaption><strong>图 8.</strong> (a) 成本账本 106 算子覆盖；(b) 19 个非常规架构探针实测结果。</figcaption>
+      <figcaption><strong>图 9.</strong> (a) 成本账本 106 算子覆盖；(b) 19 个非常规架构探针实测结果。</figcaption>
     </figure>
 
     <ul>
