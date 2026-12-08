@@ -6,6 +6,7 @@ static prior-art checking, pre-registered 4K indicator mining, and freedom/ledge
 
 - `index.html`: English (default), *Inside Arena v2: Autonomous Architecture Research, First Results, and What Broke*
 - `zh/index.html`: Simplified Chinese, *走进 Arena v2：全自主架构研究的设计、首批实验结果与暴露的问题*
+- `trace/` and `zh/trace/`: interactive research trace replaying all three autonomous L0 sessions on a single time axis.
 
 ## Files
 

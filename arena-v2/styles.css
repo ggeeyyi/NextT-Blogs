@@ -174,9 +174,9 @@ a.pill:hover, button.pill:hover { background: var(--blue-soft); border-color: va
    bar; on narrow ones, where the bar has no room, the same button sits in the title card's meta row instead. */
 .trace-button {
   display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border: 1px solid var(--purple-line); border-radius: 999px;
-  background: var(--purple-soft); color: var(--purple); font-size: 13px; font-weight: 600; white-space: nowrap; transition: background 0.2s, border-color 0.2s;
+  background: var(--purple-soft); color: var(--tag-arena-ink); font-size: 13px; font-weight: 600; white-space: nowrap; transition: background 0.2s, border-color 0.2s, color 0.2s;
 }
-.trace-button:hover { background: color-mix(in srgb, var(--purple) 14%, var(--surface)); border-color: var(--purple); color: var(--purple); }
+.trace-button:hover { background: color-mix(in srgb, var(--purple) 14%, var(--surface)); border-color: var(--purple); color: var(--tag-arena-ink); }
 .trace-button svg { flex: none; }
 .post-meta .meta-trace { display: none; text-decoration: none; }
 .post-meta .meta-trace span { color: inherit; font-weight: 600; }
@@ -256,7 +256,11 @@ ol > li::marker { color: var(--purple); font-weight: 600; font-variant-numeric: 
 
 /* Fact cards (the rules of the arena): the observatory's numbered principle cards. */
 .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block: 1.5rem 1.6rem; }
-.cards > div { border: 1px solid var(--card-line); border-radius: 12px; padding: 16px 18px 14px; background: var(--card-bg); }
+.cards > div {
+  border: 1px solid var(--card-line); border-radius: 12px; padding: 16px 18px 14px; background: var(--card-bg);
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), transform 0.2s var(--ease);
+}
+.cards > div:hover { border-color: var(--purple-line); box-shadow: var(--card-shadow); transform: translateY(-1px); }
 .cards span { display: block; color: var(--rose); font-size: 11px; line-height: 1.5; font-weight: 600; letter-spacing: 1.3px; }
 .cards p { margin: 5px 0 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
 .cards p.card-title { margin-top: 6px; color: var(--ink); font-size: 16px; line-height: 1.45; font-weight: 600; }
@@ -386,8 +390,14 @@ html[lang^="zh"] .fig-body svg text.note { font-style: normal; }
 
 /* Entrance motion. The hidden start state exists only while site.js has marked the page as animated, so the article
    reads in full without scripts, in print and with reduced motion. */
-.js-motion .reveal { opacity: 0; transform: translateY(8px); transition: opacity 0.5s var(--ease), transform 0.5s var(--ease); }
+.js-motion .reveal { opacity: 0; transform: translateY(10px); transition: opacity 0.52s var(--ease), transform 0.52s var(--ease); }
 .js-motion .reveal.is-in { opacity: 1; transform: none; }
+.js-motion .cards.reveal > div { opacity: 0; transform: translateY(8px); transition: opacity 0.48s var(--ease), transform 0.48s var(--ease), border-color 0.2s var(--ease), box-shadow 0.2s var(--ease); }
+.js-motion .cards.reveal.is-in > div { opacity: 1; transform: none; }
+.js-motion .cards.reveal.is-in > div:nth-child(2) { transition-delay: 55ms; }
+.js-motion .cards.reveal.is-in > div:nth-child(3) { transition-delay: 110ms; }
+.js-motion .cards.reveal.is-in > div:nth-child(4) { transition-delay: 165ms; }
+.js-motion .cards.reveal.is-in > div:hover { transform: translateY(-1px); transition-delay: 0ms; }
 
 @media (max-width: 1100px) {
   .iaai-brand > span { display: none; }
@@ -460,13 +470,15 @@ html[lang^="zh"] .fig-body svg text.note { font-style: normal; }
   .fig-replay { display: none; }
   .dream-sky > span { animation: none; }
   .rail { transform: none; transition: none; }
-  .js-motion .reveal { opacity: 1; transform: none; transition: none; }
+  .js-motion .reveal, .js-motion .cards.reveal > div { opacity: 1; transform: none; transition: none; transition-delay: 0ms; }
+  .cards > div { transition: none; }
+  .cards > div:hover { transform: none; }
   .theme-switching, .theme-switching * { transition: none !important; }
 }
 @media print {
   .progress, .topbar, .rail, .fig-replay, .tip, .dream-sky { display: none; }
   .flowing svg .flow { animation: none; stroke-dasharray: none; }
-  .js-motion .reveal { opacity: 1 !important; transform: none !important; }
+  .js-motion .reveal, .js-motion .cards.reveal > div { opacity: 1 !important; transform: none !important; }
   .page { display: block; padding: 0; }
   .post-head { box-shadow: none; }
 }
@@ -485,6 +497,7 @@ html[lang^="zh"] .fig-body svg text.note { font-style: normal; }
 .theme-switching .fig-body,
 .theme-switching .table-wrap,
 .theme-switching .pill,
+.theme-switching .trace-button,
 .theme-switching .tag,
 .theme-switching .arch-inspector,
 .theme-switching .arch-col {

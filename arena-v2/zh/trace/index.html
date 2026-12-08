@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arena v2 的研究轨迹</title>
+  <meta name="description" content="把 Arena v2 首批三个 L0 全自主研究会话放在同一条时间轴上：Claude Opus 5.5（Hydra）、Claude Fable 5.2（N-gram AttnRes-Canon）与 GPT-6 Astra（Gated AttnRes-Canon）——每次训练运行、累计 FLOPs 消耗、dev BPB 变化、结构差分与正式训练结局。">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Arena v2 的研究轨迹">
+  <meta property="og:description" content="回放 Arena v2 三个 L0 全自主会话的完整时间轴：训练运行、累计 FLOPs、相对基线的 dev BPB 轨迹、候选假设、差分变更与正式训练结果。">
+  <meta property="og:image" content="https://interactive-active-ai.github.io/NextTransformer/brand/social-preview.jpg">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="alternate" hreflang="en" href="../../trace/">
+  <script>(function(){try{var t=localStorage.getItem('nextt-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;}catch(e){}})();</script>
+  <link rel="stylesheet" href="../../styles.css">
+  <link rel="stylesheet" href="../../trace/trace.css">
+</head>
+<body>
+<div class="dream-sky" aria-hidden="true"><i></i><i></i><span>✦</span><span>✧</span><span>✦</span></div>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <div class="brand-cluster">
+    <a class="brand" href="https://interactive-active-ai.github.io/NextTransformer/" aria-label="NextTransformer Observatory"><span class="brand-mark" aria-hidden="true">N<span>↗</span></span><b>NextTransformer</b></a>
+    <a class="iaai-brand" href="https://github.com/Interactive-Active-AI" aria-label="IAAI · Interactive &amp; Active AI"><img src="../../assets/iaai.png" width="34" height="34" alt="IAAI logo"><b>IAAI</b><span>Interactive <i>&amp;</i> Active AI</span></a>
+  </div>
+  <nav class="header-actions" aria-label="站点链接">
+    <a class="header-link" href="../../../">Blog</a>
+    <a class="header-link" href="https://interactive-active-ai.github.io/NextTransformer/">Observatory</a>
+    <a class="header-link" href="https://interactive-active-ai.github.io/NextTransformer/docs/zh-cn/">文档</a>
+    <a class="repo-button" href="https://github.com/Interactive-Active-AI/NextTransformer" aria-label="NextTransformer on GitHub"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+    <a class="header-link" href="../">返回文章</a>
+    <a id="lang-switch" class="pill" href="../../trace/" hreflang="en" lang="en">English</a>
+    <button id="theme-toggle" class="pill" type="button" aria-pressed="false" aria-label="切换浅色或深色主题">深色</button>
+  </nav>
+</header>
+
+<div class="page trace-page">
+<main id="top">
+<article>
+  <header class="trace-head">
+    <p class="back"><a href="../">← 走进 Arena v2</a></p>
+    <p class="eyebrow">NextTransformer Blog / Arena v2</p>
+    <h1>研究轨迹<span class="sr">：</span><em>Arena v2 的三次全自主探索</em></h1>
+    <p class="trace-intro">这一页在一条同步时间轴上回放<a href="../">《走进 Arena v2》</a>背后的三次 L0 全自主会话：<strong>Claude Opus 5.5 → Hydra</strong>、<strong>Claude Fable 5.2 → N-gram AttnRes-Canon</strong> 与 <strong>GPT-6 Astra → Gated AttnRes-Canon</strong>。切换下方会话标签，可查看每次训练从排队到出结果的条带、累计 FLOPs 消耗曲线、相对同会话对照的 dev BPB 变化、候选假设、结构差分与独立 49.152B token 正式训练结局。时间为北京时间（UTC+8）。</p>
+  </header>
+
+  <div id="trace-app"></div>
+  <noscript><p>这一页需要 JavaScript 才能画出轨迹。</p></noscript>
+
+  <section class="trace-notes">
+    <h2>怎么读</h2>
+    <ul>
+      <li><strong>全程零人工干预（L0）：</strong>三次会话均从同一份中性 NextT-Gym 任务说明（<code>c8e3177</code>）起步，手握服务端强制计费的 1.96×10²⁰ FLOPs 额度，在调用 <code>finalize</code> 提交之前无人介入。</li>
+      <li><strong>同一条时间轴：</strong>顶行标出关键决策里程碑（任务起点、代码改动、策略转向、dev 突破与提交）；中行把每次训练画成“等待 GPU 细线 → 训练色条”；下方两行在同一时钟下对齐展示累计 FLOPs 消耗曲线与相对同会话 AttnRes-Canon 对照的 dev BPB 差值。</li>
+      <li><strong>差分与假设：</strong>每个候选的变更（basis diff）由 Gym 账本相对其之前最近排队候选自动对比得出（含配置键值变化及 Python 源码是否修改），不依赖自报 <code>parent_ids</code>。候选原始假设保留英文原文，并附中文要点摘要（已标注“摘要 / 原文”）。</li>
+      <li><strong>封闭正式评测：</strong>研究阶段仅能看到训练 loss 与 dev 划分 BPB（<code>shard_06541.parquet</code>）；每次会话末尾附独立的从头 49.152B token 正式训练结果（46,875 步，seed 42，审计 <code>matched</code>），与 AttnRes-Canon 对比。</li>
+      <li><strong>信息脱敏：</strong>内部集群名、GPU 型号代号、本地文件路径与内部作业编号已移除或替换为中性表述（研究 GPU）。</li>
+    </ul>
+  </section>
+</article>
+</main>
+</div>
+
+<div class="footer-wrap">
+<footer class="site-footer">
+  <a class="footer-brand" href="https://interactive-active-ai.github.io/NextTransformer/">NextTransformer <span>·</span> a study of computation</a>
+  <div><a href="../">正文</a><a href="https://interactive-active-ai.github.io/NextTransformer/">Observatory</a><a href="https://interactive-active-ai.github.io/NextTransformer/docs/zh-cn/">文档</a><a href="https://github.com/Interactive-Active-AI/NextTransformer">GitHub</a><a id="footer-lang-switch" href="../../trace/" hreflang="en" lang="en">English</a></div>
+</footer>
+</div>
+
+<script src="../../site.js"></script>
+<script src="../../trace/trace-data.js"></script>
+<script src="../../trace/trace.js"></script>
+</body>
+</html>

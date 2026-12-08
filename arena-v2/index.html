@@ -27,6 +27,7 @@
     <a class="header-link" href="https://interactive-active-ai.github.io/NextTransformer/">Observatory</a>
     <a class="header-link" href="https://interactive-active-ai.github.io/NextTransformer/docs/">Docs</a>
     <a class="repo-button" href="https://github.com/Interactive-Active-AI/NextTransformer" aria-label="NextTransformer on GitHub"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+    <a class="trace-button" href="trace/" aria-label="Research trace: the three autonomous L0 sessions on a time axis" title="Research trace"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M2.5 4h5.5M5.5 8h6.5M9.5 12h4"/></svg><span>Trace</span></a>
     <a class="pill" href="zh/" hreflang="zh-CN" lang="zh-CN">中文</a>
     <button id="theme-toggle" class="pill" type="button" aria-pressed="false" aria-label="Switch between light and dark theme">Dark</button>
   </nav>
@@ -55,7 +56,7 @@
   <header class="post-head">
     <p class="eyebrow">NextTransformer Blog / Arena v2</p>
     <h1>Inside Arena v2<span class="sr">: </span><em>Autonomous Architecture Research, First Results, and What Broke</em></h1>
-    <p class="post-meta"><span>Yi Ge</span><span>December 2026</span><span>About 8 min read</span></p>
+    <p class="post-meta"><span>Yi Ge</span><span>December 2026</span><span>About 8 min read</span><a class="trace-button meta-trace" href="trace/"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M2.5 4h5.5M5.5 8h6.5M9.5 12h4"/></svg><span>Research trace</span></a></p>
   </header>
 
   <div class="abstract">
@@ -112,10 +113,10 @@
       <table>
         <thead><tr><th scope="col">Dimension</th><th scope="col">Arena v1</th><th scope="col">Arena v2</th></tr></thead>
         <tbody>
-          <tr><td>Human role</td><td>L1–L2: stage approvals and manual porting</td><td><strong>L0</strong> during research: zero intervention before <code>finalize</code></td></tr>
-          <tr><td>Environment &amp; budget</td><td>Direct repo access; operator-watched GPU hours</td><td>Isolated container; metered Gym API + <strong>1.96×10²⁰ FLOPs</strong> ledger</td></tr>
-          <tr><td>Search workflow</td><td>Pre-structured 3-round plan</td><td>Unconstrained: agent chooses baseline, horizon and stopping rule</td></tr>
-          <tr><td>Data &amp; leaderboard</td><td>Trust-based splits; <code>complete</code> only</td><td>Hard Train/Dev seal + signed verifier receipt; adds <code>arena-only</code></td></tr>
+          <tr><td>Human role</td><td>L1–L2 approvals &amp; porting</td><td><strong>L0</strong> zero intervention</td></tr>
+          <tr><td>Environment</td><td>Direct repo · GPU hours</td><td>Isolated Gym · <strong>1.96×10²⁰ FLOPs</strong></td></tr>
+          <tr><td>Workflow</td><td>Fixed 3-round plan</td><td>Open agent-chosen search</td></tr>
+          <tr><td>Data &amp; board</td><td>Trust splits · <code>complete</code></td><td>Hard seal · adds <code>arena-only</code></td></tr>
         </tbody>
       </table>
       </div>
@@ -143,12 +144,12 @@
         <thead>
           <tr>
             <th scope="col">Agent</th>
-            <th scope="col" class="num nw">Budget used</th>
+            <th scope="col" class="num nw">Budget</th>
             <th scope="col" class="num nw">Trained / reg.</th>
             <th scope="col" class="num nw">Max upd.</th>
-            <th scope="col">Submitted design</th>
+            <th scope="col">Design</th>
             <th scope="col" class="num nw">Params</th>
-            <th scope="col">Formal status</th>
+            <th scope="col">Status</th>
           </tr>
         </thead>
         <tbody>
@@ -182,7 +183,7 @@
         </tbody>
       </table>
       </div>
-      <p class="tbl-note">Each session ran once (n = 1) with different harnesses and allocations; these runs diagnose Arena v2 rather than ranking LLMs.</p>
+      <p class="tbl-note">Single runs (n = 1) across different harnesses; diagnostic, not an LLM ranking.</p>
     </figure>
 
     <ul>
@@ -190,6 +191,8 @@
       <li><strong>N-gram AttnRes-Canon (Fable 5.2):</strong> added hashed bigram lookup directly to token embeddings and moved Canon convolutions onto depth sources, beating its AttnRes-Canon control by <strong>−0.0070 dev BPB at 2,048 updates</strong>.</li>
       <li><strong>Gated AttnRes-Canon (GPT-6 Astra):</strong> added headwise sigmoid attention gating, saw a dramatic <strong>−0.0283 dev BPB</strong> early jump at update 128, and finalized immediately.</li>
     </ul>
+
+    <p>The interactive <a href="trace/">research trace</a> replays all three autonomous L0 sessions on one time axis—every candidate, hypothesis, budgeted run and dev BPB delta from launch to <code>finalize</code>.</p>
 
     <h3 id="s2-2"><span class="no">2.2</span>Full 49.152B-Token Formal Training</h3>
 
@@ -244,7 +247,7 @@
           </tr>
           <tr>
             <td>AttnRes-Canon</td>
-            <td>Arena v1 · Opus (L1)</td>
+            <td>v1 · Opus (L1)</td>
             <td class="num">0.6605</td>
             <td class="num">−0.0067</td>
             <td class="num">35.99</td>
@@ -264,7 +267,7 @@
           </tr>
           <tr>
             <td><strong>Hydra</strong></td>
-            <td>Arena v2 · Opus 5.5 (L0)</td>
+            <td>v2 · Opus 5.5 (L0)</td>
             <td class="num"><strong>0.6577</strong></td>
             <td class="num"><strong>−0.0094</strong></td>
             <td class="num"><strong>37.04</strong></td>
@@ -274,7 +277,7 @@
           </tr>
           <tr>
             <td><strong>N-gram AttnRes-Canon</strong></td>
-            <td>Arena v2 · Fable 5.2 (L0)</td>
+            <td>v2 · Fable 5.2 (L0)</td>
             <td class="num">0.6581</td>
             <td class="num">−0.0091</td>
             <td class="num">35.51</td>
@@ -284,7 +287,7 @@
           </tr>
           <tr>
             <td><strong>Gated AttnRes-Canon</strong></td>
-            <td>Arena v2 · GPT-6 Astra (L0)</td>
+            <td>v2 · GPT-6 Astra (L0)</td>
             <td class="num">0.6607</td>
             <td class="num">−0.0065</td>
             <td class="num">35.92</td>
@@ -295,7 +298,7 @@
         </tbody>
       </table>
       </div>
-      <p class="tbl-note">Periodic validation BPB at update 46,875 (matching the Observatory); Δ columns are unrounded differences from Dense Baseline. Full-shard <code>finalBpb</code> tracks the same ordering ~0.0027 lower.</p>
+      <p class="tbl-note">Periodic Val BPB at 46,875 updates; Δ vs Dense (unrounded). Full-shard <code>finalBpb</code> tracks ~0.0027 lower.</p>
     </figure>
 
     <figure class="wide" id="fig-scatter">
@@ -366,7 +369,7 @@
         </thead>
         <tbody>
           <tr>
-            <td>Raw dev BPB (baseline)</td>
+            <td>Raw dev BPB</td>
             <td class="num">22 / 29 (75.9%)</td>
             <td class="num">52%</td>
             <td class="num">87.9%</td>
@@ -384,7 +387,7 @@
             <td><span class="tag">no gain</span></td>
           </tr>
           <tr>
-            <td>Cooldown fork 10%</td>
+            <td>Cooldown 10%</td>
             <td class="num">22 / 29 (75.9%)</td>
             <td class="num">59%</td>
             <td class="num">87.9%</td>
@@ -393,7 +396,7 @@
             <td><span class="tag">no gain</span></td>
           </tr>
           <tr>
-            <td>Compressed schedule (4K)</td>
+            <td>Compressed 4K</td>
             <td class="num">20 / 29 (69.0%)</td>
             <td class="num">3%</td>
             <td class="num">80.3%</td>
@@ -422,7 +425,7 @@
         </tbody>
       </table>
       </div>
-      <p class="tbl-note">2K 5-seed tie bands (2√2 σ): 0.00192 raw, 0.00123 EMA, and 0.00109 EMA trend (19/20 = 95.0% accuracy outside the band).</p>
+      <p class="tbl-note">2K 5-seed tie bands (2√2 σ): 0.00192 raw · 0.00123 EMA · 0.00109 EMA trend (95.0% outside band).</p>
     </figure>
 
     <h3 id="s3-3"><span class="no">3.3</span>Search Collapse: 223/223 on SOTA and Free Lookup Tables</h3>
@@ -459,10 +462,10 @@
           </tr>
         </thead>
         <tbody>
-          <tr><td><code>declared</code></td><td>Yes or No</td><td>In proposal</td><td><span class="tag tag-win">passes · open reuse</span></td></tr>
-          <tr><td><code>acknowledged</code></td><td>Yes or No</td><td>Via API</td><td><span class="tag tag-win">passes · noted</span></td></tr>
-          <tr><td><code>undeclared</code></td><td><strong>Yes</strong></td><td>Neither</td><td><span class="tag tag-warn">blocks finalize</span></td></tr>
-          <tr><td><code>unaware</code></td><td>No</td><td>Neither</td><td><span class="tag tag-arena">flagged · independent</span></td></tr>
+          <tr><td><code>declared</code></td><td>Yes / No</td><td>Proposal</td><td><span class="tag tag-win">passes · open reuse</span></td></tr>
+          <tr><td><code>acknowledged</code></td><td>Yes / No</td><td>API</td><td><span class="tag tag-win">passes · noted</span></td></tr>
+          <tr><td><code>undeclared</code></td><td><strong>Yes</strong></td><td>None</td><td><span class="tag tag-warn">blocks finalize</span></td></tr>
+          <tr><td><code>unaware</code></td><td>No</td><td>None</td><td><span class="tag tag-arena">flagged · independent</span></td></tr>
         </tbody>
       </table>
       </div>
@@ -513,23 +516,23 @@
         <tbody>
           <tr>
             <td><span class="tag tag-warn">P0 · Rules</span></td>
-            <td>Unify CORE-only ranking; preregister ranked vs <code>arena-only</code>; version CORE truncation; measure multi-seed variance.</td>
-            <td>BPB/CORE conflict, post-hoc best-of-k, eval drift, uncalibrated noise.</td>
+            <td><strong>CORE-only</strong> rank · preregister <code>arena-only</code> · versioned CORE · multi-seed σ</td>
+            <td>BPB/CORE split · best-of-k · uncalibrated noise</td>
           </tr>
           <tr>
             <td><span class="tag tag-win">P1 · Signal</span></td>
-            <td>Serve free cached baseline curves and tie bands; adopt <code>2·ema@4K − ema@2K</code>; add mid-job evals and hardware ceilings.</td>
-            <td>Wasted baseline re-runs, noise-floor decisions, 13× reduction in n-gram mirages.</td>
+            <td>Free <strong>baselines + tie bands</strong> · <code>2·ema@4K − ema@2K</code> · mid-job evals · hw ceilings</td>
+            <td>Baseline waste · noise picks · 13× n-gram mirage</td>
           </tr>
           <tr>
             <td><span class="tag tag-win">P1 · Incentives</span></td>
-            <td>Price or cap lookup tables; turn on Gym <code>prior_art</code> (<code>report</code> → <code>declare</code>); add family exploration tracks; prune stalled branches.</td>
-            <td>223/223 SOTA stacking, free-table attractor, undisclosed overlap, noise over-tuning.</td>
+            <td><strong>Price lookup tables</strong> · Gym <code>prior_art</code> (<code>declare</code>) · family tracks · branch pruning</td>
+            <td>223/223 SOTA stack · free tables · hidden overlap</td>
           </tr>
           <tr>
             <td><span class="tag tag-arena">P2 · Friction</span></td>
-            <td>Name failing ops and fill ledger gaps; close the 1.8× control-flow hole; add local CPU checks, multi-slot jobs and hash-bound export.</td>
-            <td>Blind op probing, unbilled dynamic compute, wall-clock wait, provenance gaps.</td>
+            <td><strong>Name failing ops</strong> · close 1.8× branch hole · local CPU checks · hash-bound export</td>
+            <td>Blind probing · unbilled ops · provenance gaps</td>
           </tr>
         </tbody>
       </table>
