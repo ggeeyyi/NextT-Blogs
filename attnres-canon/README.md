@@ -27,7 +27,9 @@ inputs, the agent's turns, its key events and every experiment from launch to re
 below.
 
 - `trace/trace.js` draws the page in the language of `<html lang>` and `trace/trace.css` styles it on the post's tokens;
-  both pages share them.
+  both pages share them. The numbers at the top, the row of the post's three steps, the grouping of the experiments
+  by purpose and the checks on candidates that beat the winning line are computed from the data when the page loads,
+  so nothing in `trace-data.js` is edited by hand.
 - `trace/trace-data.js` is generated from the session transcript and the research gym's records by a script kept
   outside this repository, because the transcript is private. The script keeps the turns on the main line of the
   research, replaces internal names (the compute cluster, file paths, job names) with neutral words, removes passages

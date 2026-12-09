@@ -16,24 +16,41 @@
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const S = ZH ? {
-    lanes: { human: '人的输入', agent: 'Agent 工作', events: '关键事件', exps: '实验' },
-    all: '全程', fit: '全程', zoomIn: '放大', zoomOut: '缩小', replay: '重放',
+    lanes: { steps: '正文的三步', phases: '阶段', human: '人的输入', agent: 'Agent 工作', events: '关键事件', exps: '实验' },
+    all: '全程', zoomIn: '放大', zoomOut: '缩小', replay: '重放',
+    step: (n) => `第 ${n} 步`, stepNames: { 1: '前期探索', 2: 'Workflow 设计与三轮搜索', 3: '完整训练' }, stepShort: { 1: '探索', 2: 'Workflow 与搜索', 3: '完整训练' },
+    phaseShort: { env: '核对环境', ruler: '短程检验', search: '搜索', port: '移植' },
+    groupShort: { env: '核对环境', ruler: '短程检验', base: 'baseline', port: '移植' },
+    runs: (n) => `${n} 个实验`,
+    kpi: {
+      aria: '这次会话的几个数字', session: '会话时长',
+      operator: '人的输入', operatorVal: (n) => `${n} 次`,
+      operatorSub: (brief, approve, env) => [approve ? `${approve} 次批准` : '', brief ? '任务说明' : '', env ? `${env} 次环境决定` : ''].filter(Boolean).join(' · '),
+      turns: 'Agent 回合', turnsVal: (n) => `${n} 个`,
+      turnsSub: (wake, human, resume) => `监视唤醒 ${wake} · 人的输入 ${human} · 会话恢复 ${resume}`,
+      work: 'Agent 工作时间', workSub: (n) => `这些回合里共 ${n} 次操作`,
+      exps: '实验', expsVal: (n) => `${n} 个`, expsSub: (ok, failed, cancelled) => `跑完 ${ok} · 失败 ${failed} · 取消 ${cancelled}`,
+      result: '完整训练的结果', resultSub: (v) => `验证 BPB ${v}`,
+    },
     legend: {
-      approve: '批准 Agent 提出的方案', otherInput: '其他输入：任务说明、环境决定、暂停', turnHuman: '由人的输入触发的回合',
-      turnResume: '人恢复会话后的回合（没有新的指令）', turnWake: '由后台监视触发的回合（实验有进展时唤醒）',
+      approve: '批准 Agent 提出的方案', otherInput: '任务说明、环境决定', turnHuman: '人的输入之后的回合',
+      turnResume: '会话恢复之后的回合（没有新的指令）', turnWake: '后台监视唤醒的回合（实验有了进展）', ticks: '回合下方的短线：Agent 的操作',
       side: '与研究无关的工作（不展示内容）', web: '联网搜索', review: '请 Codex 评审', ask: '向人提问', compact: '上下文压缩',
-      waitRun: '发起 → 等待 GPU（细线）→ 训练（色条）', ref: 'baseline 与对照', final: '最终模型 AttnRes-Canon', failed: '失败', cancelled: '取消',
-      night: '浅色竖带是每天 0 点到 8 点', thread: '连线：结果回到 Agent 的那个回合',
+      waitRun: '等待 GPU（细线），然后训练（色条）', cand: '搜索的候选', ref: 'baseline 与对照方法', final: '最终模型 AttnRes-Canon', won: '越过胜出线', failed: '失败', cancelled: '取消',
+      night: '浅色竖带是每天 0 点到 8 点', thread: '向上的连线：读到结果的那个回合',
     },
     hint: '拖动可平移，Ctrl + 滚轮或双指可缩放，点击任一标记查看内容。',
     steps: '回合', filters: { all: '全部', human: '人的输入', wake: '监视唤醒', launch: '发起实验', result: '收到结果', web: '联网搜索' },
-    trigHuman: '人的输入', trigWake: '后台监视唤醒', trigSession: '会话恢复', trigResume: '会话恢复',
+    trigHuman: '人的输入', trigWake: '后台监视唤醒', trigResume: '会话恢复',
     resumeLine: '会话恢复，没有新的指令', resumeNote: '人恢复了停下的会话，没有给出新的指令；Agent 从停下的地方接着做。',
     who: { human: '人', wake: '监视', resume: '恢复', web: '联网搜索' },
-    input: '输入', output: '输出', stream: '过程', noReply: '这一回合没有留下回复。', inputTranslated: '英文翻译', inputSummarized: '摘要',
+    input: '输入', output: '回复', stream: 'Agent 做了什么', noReply: '这一回合没有留下回复。', inputTranslated: '英文翻译', inputSummarized: '摘要',
     watchFired: '后台监视结束', watchNote: 'Agent 在更早的回合里设好了这个监视；它结束时，Agent 被唤醒。',
-    worked: '用时', actions: (n) => `${n} 次操作`, compacted: '这一回合中上下文被压缩过',
-    launched: '发起', launchedAuto: '排队脚本在 Agent 空闲时发起', resultIn: '结果返回', finished: '结束于',
+    worked: '用时', actions: (n) => `${n} 次操作`, compacted: '这一回合中上下文被压缩过', notes: (n) => `${n} 条说明`,
+    launched: '发起', launchedN: (n) => `发起 ${n}`, resultsN: (n) => `结果 ${n}`, turnsN: (n) => `${n} 个回合`,
+    launchedAuto: '排队脚本在 Agent 空闲时发起', resultIn: '收到结果', finished: '结束于',
+    badge: { web: '联网搜索', review: 'Codex 评审', ask: '提问' }, reviewsN: (n) => `${n} 次 Codex 评审`,
+    prev: '上一回合', next: '下一回合', turnOf: (i, n) => `第 ${i} / ${n} 回合`, inPost: '正文里的这一部分',
     sideTitle: '与研究无关的工作', sideNote: '这段时间 Agent 在处理与这次研究无关的事情，内容不在这里展示。', sideTurns: (n) => `${n} 个回合`,
     cats: { read: '查看', write: '修改', test: '运行', exp: '实验', wait: '等待', git: 'Git', web: '联网', review: '评审', ask: '提问', other: '工具', note: '说明' },
     webTitle: '联网搜索', webQuery: '搜索词', webHits: '返回的结果', webInput: '搜索输入', webOutput: '搜索返回的结果',
@@ -44,51 +61,76 @@
       waited: '等待', ran: '训练', result: '结果', devBpb: 'dev BPB', line: '胜出线', beat: '越过胜出线', notBeat: '未越过胜出线', evals: '各评估点的 dev BPB',
       step: '步数', arrived: '返回时间', toLaunch: '查看发起它的回合', toResult: '查看收到结果的回合', segments: (n) => `分 ${n} 段运行`,
       status: { succeeded: '完成', failed: '失败', cancelled: '取消', segment: '按计划在时限处结束' }, core: 'CORE', valBpb: '验证 BPB',
-      neverRan: '没有开跑',
+      neverRan: '没有开跑', won: '胜出',
     },
-    table: { title: '全部实验', group: '阶段', model: '模型', scale: '规模', launched: '发起', waited: '等待', ran: '训练', result: 'dev BPB', outcome: '结局' },
+    table: {
+      title: (n) => `全部 ${n} 个实验`, model: '模型', scale: '规模', launched: '发起', waited: '等待', ran: '训练', result: 'dev BPB', outcome: '结局',
+      note: (line) => `点任意一行，可以在时间轴上看到这个实验。搜索的候选在第 2,000 步的 dev BPB 低于胜出线 ${line}（比最好的 baseline 低 0.001）才算胜出。`,
+    },
     tipTurn: '回合', day: (n) => `第 ${n} 天`, pick: '在时间轴或左侧列表中选一个回合，或点一个实验。',
-    month: (m, d) => `${m}月${d}日`, dur: { s: ' 秒', m: ' 分', h: ' 小时', d: ' 天' },
+    month: (m, d) => `${m}月${d}日`, dur: { s: ' 秒', m: ' 分', h: ' 小时', d: ' 天' }, length: '时长',
     aria: '研究轨迹时间轴：人的输入、Agent 的回合、关键事件和实验',
   } : {
-    lanes: { human: 'Operator input', agent: 'Agent at work', events: 'Key events', exps: 'Experiments' },
-    all: 'Whole session', fit: 'Fit', zoomIn: 'Zoom in', zoomOut: 'Zoom out', replay: 'Replay',
+    lanes: { steps: 'Steps of the post', phases: 'Phases', human: 'Operator input', agent: 'Agent at work', events: 'Key events', exps: 'Experiments' },
+    all: 'Whole session', zoomIn: 'Zoom in', zoomOut: 'Zoom out', replay: 'Replay',
+    step: (n) => `Step ${n}`, stepNames: { 1: 'Early exploration', 2: 'Workflow design and three rounds of search', 3: 'Full training' },
+    stepShort: { 1: 'Exploration', 2: 'Workflow and search', 3: 'Full training' },
+    phaseShort: { env: 'Environment', ruler: 'Short-run test', search: 'Search', port: 'Port' },
+    groupShort: { env: 'Environment', ruler: 'Short-run test', base: 'Baselines', port: 'Port' },
+    runs: (n) => `${n} run${n === 1 ? '' : 's'}`,
+    kpi: {
+      aria: 'The session in numbers', session: 'Session',
+      operator: 'Operator inputs', operatorVal: (n) => `${n}`,
+      operatorSub: (brief, approve, env) => [approve ? `${approve} approval${approve === 1 ? '' : 's'}` : '', brief ? 'the brief' : '',
+        env ? `${env} environment decision${env === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '),
+      turns: 'Agent turns', turnsVal: (n) => `${n}`,
+      turnsSub: (wake, human, resume) => `${wake} after a watcher · ${human} after an input · ${resume} after a resume`,
+      work: 'Agent at work', workSub: (n) => `${n} actions in these turns`,
+      exps: 'Experiments', expsVal: (n) => `${n}`, expsSub: (ok, failed, cancelled) => `${ok} finished · ${failed} failed · ${cancelled} cancelled`,
+      result: 'Full-training result', resultSub: (v) => `validation BPB ${v}`,
+    },
     legend: {
-      approve: 'Approval of what the agent proposed', otherInput: 'Other input: the brief, an environment decision, a hold',
-      turnHuman: 'Turn started by an operator input', turnResume: 'Turn after the operator resumed the session (no new instruction)',
-      turnWake: 'Turn started by a background watcher (the agent is woken when an experiment moves)',
+      approve: 'Approval of a plan the agent proposed', otherInput: 'The brief; an environment decision',
+      turnHuman: 'Turn after an operator input', turnResume: 'Turn after the session was resumed (no new instruction)',
+      turnWake: 'Turn after a watcher woke the agent (an experiment moved)', ticks: 'Ticks under a turn: the agent\'s actions',
       side: 'Work unrelated to the research (content not shown)', web: 'Web search', review: 'Review by Codex', ask: 'Question to the operator',
-      compact: 'Context compacted', waitRun: 'Launch → waiting for GPUs (line) → training (bar)', ref: 'Baselines and reference runs',
-      final: 'The final model, AttnRes-Canon', failed: 'Failed', cancelled: 'Cancelled', night: 'Shaded bands mark midnight to 8 am',
-      thread: 'Thread: the turn in which the result reached the agent',
+      compact: 'Context compacted', waitRun: 'Waiting for GPUs (line), then training (bar)', cand: 'Search candidate', ref: 'Baseline or reference method',
+      final: 'The final model, AttnRes-Canon', won: 'Beat the winning line', failed: 'Failed', cancelled: 'Cancelled', night: 'Shaded bands are midnight to 8 am',
+      thread: 'Line back up: the turn that read the result',
     },
     hint: 'Drag to pan, Ctrl + wheel or pinch to zoom, click any mark to read it.',
     steps: 'Turns', filters: { all: 'All', human: 'Operator input', wake: 'Woken by a watcher', launch: 'Launches', result: 'Results', web: 'Web search' },
-    trigHuman: 'Operator input', trigWake: 'Woken by a watcher', trigSession: 'Session resumed', trigResume: 'Session resumed',
+    trigHuman: 'Operator input', trigWake: 'Woken by a watcher', trigResume: 'Session resumed',
     resumeLine: 'Session resumed, no new instruction', resumeNote: 'The operator restarted the stalled session without a new instruction; the agent carried on from where it had stopped.',
     who: { human: 'Operator', wake: 'Watcher', resume: 'Resumed', web: 'Web search' },
-    input: 'Input', output: 'Output', stream: 'What it did', noReply: 'The agent left no reply in this turn.', inputTranslated: 'translated', inputSummarized: 'summarized',
+    input: 'Input', output: 'Reply', stream: 'What the agent did', noReply: 'The agent left no reply in this turn.', inputTranslated: 'translated', inputSummarized: 'summarized',
     watchFired: 'A background watcher finished', watchNote: 'The agent set this watcher in an earlier turn; when it ended, the agent was woken.',
-    worked: 'worked', actions: (n) => `${n} action${n === 1 ? '' : 's'}`, compacted: 'the context was compacted during this turn',
-    launched: 'Launched', launchedAuto: 'Launched by the agent\'s queue script while it was idle', resultIn: 'Result back', finished: 'finished',
+    worked: 'worked', actions: (n) => `${n} action${n === 1 ? '' : 's'}`, compacted: 'the context was compacted during this turn', notes: (n) => `${n} note${n === 1 ? '' : 's'}`,
+    launched: 'Launched', launchedN: (n) => `${n} launched`, resultsN: (n) => `${n} result${n === 1 ? '' : 's'}`, turnsN: (n) => `${n} turn${n === 1 ? '' : 's'}`,
+    launchedAuto: 'Launched by the agent\'s queue script while it was idle', resultIn: 'Results received', finished: 'finished',
+    badge: { web: 'Web search', review: 'Codex review', ask: 'Question' }, reviewsN: (n) => `${n} reviews by Codex`,
+    prev: 'Previous turn', next: 'Next turn', turnOf: (i, n) => `Turn ${i} of ${n}`, inPost: 'This part in the post',
     sideTitle: 'Work unrelated to the research', sideNote: 'During this time the agent worked on something outside this research. Its content is not shown here.',
     sideTurns: (n) => `${n} turn${n === 1 ? '' : 's'}`,
     cats: { read: 'Inspect', write: 'Edit', test: 'Run', exp: 'Experiment', wait: 'Wait', git: 'Git', web: 'Web', review: 'Review', ask: 'Ask', other: 'Tool', note: 'Note' },
     webTitle: 'Web search', webQuery: 'Query', webHits: 'Results returned', webInput: 'Search input', webOutput: 'What the search returned',
     webTook: (n) => `returned in ${n} s`, webLinks: (n) => `${n} link${n === 1 ? '' : 's'}`, webSummary: 'Summary returned', webThen: 'What the agent did next', webInTurn: 'In the turn', webOpen: 'Open this search',
-    hiddenActs: (n) => `${n} more action${n === 1 ? '' : 's'} on cluster housekeeping and publishing are not listed`, askTitle: 'Question to the operator', askAnswer: 'Answer', askOptions: 'Options',
+    hiddenActs: (n) => `${n} more action${n === 1 ? '' : 's'} on cluster housekeeping and publishing ${n === 1 ? 'is' : 'are'} not listed`, askTitle: 'Question to the operator', askAnswer: 'Answer', askOptions: 'Options',
     exp: {
       title: 'Experiment', hyp: 'Hypothesis', parent: 'Parent', lineage: 'Change against the parent', scale: 'Scale', gpus: 'GPUs', launched: 'Launched', started: 'Started',
       ended: 'Ended', waited: 'Waited', ran: 'Trained', result: 'Result', devBpb: 'dev BPB', line: 'winning line', beat: 'beat the winning line',
       notBeat: 'did not beat the winning line', evals: 'Dev BPB at each evaluation', step: 'Update', arrived: 'Arrived',
       toLaunch: 'Go to the turn that launched it', toResult: 'Go to the turn that got the result', segments: (n) => `ran in ${n} segments`,
       status: { succeeded: 'Completed', failed: 'Failed', cancelled: 'Cancelled', segment: 'Ended at the time limit, as planned' }, core: 'CORE',
-      valBpb: 'validation BPB', neverRan: 'never started',
+      valBpb: 'validation BPB', neverRan: 'never started', won: 'Won',
     },
-    table: { title: 'Every experiment', group: 'Stage', model: 'Model', scale: 'Scale', launched: 'Launched', waited: 'Waited', ran: 'Trained', result: 'dev BPB', outcome: 'Outcome' },
+    table: {
+      title: (n) => `All ${n} experiments`, model: 'Model', scale: 'Scale', launched: 'Launched', waited: 'Waited', ran: 'Trained', result: 'dev BPB', outcome: 'Outcome',
+      note: (line) => `Click a row to see the run on the time axis. A search candidate wins when its dev BPB at update 2,000 is below the winning line of ${line}, which is 0.001 under the best baseline.`,
+    },
     tipTurn: 'Turn', day: (n) => `Day ${n}`, pick: 'Pick a turn on the time axis or in the list, or click an experiment.',
     month: (m, d) => `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ${d}`,
-    dur: { s: ' s', m: ' min', h: ' h', d: ' d' },
+    dur: { s: ' s', m: ' min', h: ' h', d: ' d' }, length: 'Length',
     aria: 'Time axis of the research trace: operator input, agent turns, key events and experiments',
   };
 
@@ -136,17 +178,51 @@
   };
   const expGroup = (e) => L(D.groups[e.group]);
 
-  // Experiments are packed into rows: each takes the first row that is free again at its launch.
-  const rowEnd = [];
+  // Experiments are drawn in rows. The baselines and the three rounds of the search overlap in time, so each of these
+  // groups has a band of rows of its own, stacked in that order; the other groups ran at other times and share the rows
+  // at the top of the lane. In a band a run takes the first row that is free again at its launch, and a relaunch of a
+  // method takes the row of the run it replaces. Above the rows of each band there is a line for the group's name.
+  const PITCH = 11, CAPTION = 14, BAND_GAP = 4, ROW_GAP = 900;
+  const CAND = new Set(['r1', 'r2', 'r3']);                        // the rounds of the search
+  const won = (e) => CAND.has(e.group) && e.bpb != null && e.bpb < D.winLine;
+  const groupOrder = Object.keys(D.groups);
+  exps.forEach((e) => { if (!groupOrder.includes(e.group)) groupOrder.push(e.group); });
+  const groupRuns = new Map(groupOrder.map((gk) => [gk, exps.filter((e) => e.group === gk)]));
+  const spanOf = (list) => ({ t0: Math.min(...list.map((e) => e.launch)), t1: Math.max(...list.map((e) => e.end)) });
+  let STACK = ['base', 'r1', 'r2', 'r3'].filter((gk) => groupRuns.has(gk) && groupRuns.get(gk).length);
+  if (STACK.length) {                                               // only while nothing else ran during the search
+    const win = spanOf(STACK.flatMap((gk) => groupRuns.get(gk)));
+    if (exps.some((e) => !STACK.includes(e.group) && e.end > win.t0 - ROW_GAP && e.launch < win.t1 + ROW_GAP)) STACK = [];
+  }
+  function pack(list, top) {
+    const rows = [];                                                // the last run of each row
+    list.forEach((e) => {
+      let row = rows.findIndex((last) => last.end + ROW_GAP < e.launch || (last.method === e.method && last.end <= e.launch));
+      if (row < 0) row = rows.length;
+      rows[row] = e;
+      e.dy = top + CAPTION + row * PITCH + 5;                       // the run's centre line, from the top of the lane
+    });
+    return CAPTION + rows.length * PITCH;
+  }
+  const bands = [];                                                 // one per group: { group, top, t0, t1 }
+  const addBand = (gk, top) => bands.push(Object.assign({ group: gk, top }, spanOf(groupRuns.get(gk))));
+  const looseRuns = exps.filter((e) => !STACK.includes(e.group));
+  const looseH = looseRuns.length ? pack(looseRuns, 0) : 0;
+  groupOrder.forEach((gk) => { if (!STACK.includes(gk) && groupRuns.get(gk).length) addBand(gk, 0); });
+  let stackH = 0;
+  STACK.forEach((gk) => { const top = stackH ? stackH + BAND_GAP : 0; stackH = top + pack(groupRuns.get(gk), top); addBand(gk, top); });
+  const EXP_H = Math.max(looseH, stackH) + 4;
   exps.forEach((e) => {
-    let row = rowEnd.findIndex((end) => end + 900 < e.launch);
-    if (row < 0) { row = rowEnd.length; rowEnd.push(0); }
-    rowEnd[row] = e.end;
-    e.row = row;
+    const row = exps.filter((o) => o !== e && o.dy === e.dy);
+    e.prev = row.filter((o) => o.end <= e.launch).pop() || null;
+    e.next = row.find((o) => o.launch >= e.end) || null;
   });
-  const EXP_ROWS = rowEnd.length;
-  const PITCH = 11;
-  exps.forEach((e) => { e.prev = exps.filter((o) => o.row === e.row && o.end <= e.launch).pop() || null; });
+  // The steps of the post, each over the phases that belong to it.
+  const STEPS = [];
+  D.phases.forEach((p) => {
+    const sp = STEPS.find((v) => v.step === p.step);
+    if (sp) { sp.t0 = Math.min(sp.t0, p.t0); sp.t1 = Math.max(sp.t1, p.t1); } else STEPS.push({ step: p.step, t0: p.t0, t1: p.t1 });
+  });
 
   // ---------- small DOM helpers ----------
   function h(tag, attrs, kids) {
@@ -170,6 +246,29 @@
     return node;
   }
   const css = (name) => getComputedStyle(root).getPropertyValue(name).trim();
+
+  // Text widths, for fitting labels into the timeline: measured on a canvas in the page's own font, or estimated by
+  // character where that is not possible.
+  const measure = { ctx: null, family: '', cache: new Map() };
+  function textW(text, size, weight) {
+    const key = `${weight || 400}/${size}/${text}`;
+    let w = measure.cache.get(key);
+    if (w != null) return w;
+    if (measure.ctx === null) {
+      try { measure.ctx = document.createElement('canvas').getContext('2d') || false; } catch (err) { measure.ctx = false; }
+      measure.family = getComputedStyle(mount).fontFamily || 'sans-serif';
+    }
+    if (measure.ctx) {
+      measure.ctx.font = `${weight || 400} ${size}px ${measure.family}`;
+      if (measure.ctx.font.indexOf(`${size}px`) < 0) measure.ctx = false;          // the font was not accepted
+    }
+    w = measure.ctx ? measure.ctx.measureText(text).width * 1.03 + 1
+      : [...text].reduce((sum, ch) => sum + (/[⺀-鿿＀-￯]/.test(ch) ? 1 : 0.58), 0) * size;
+    measure.cache.set(key, w);
+    return w;
+  }
+  // The first of the candidate texts that fits the room, or ''.
+  const fitText = (options, room, size, weight) => options.find((text) => text && textW(text, size, weight) <= room) || '';
 
   // ---------- a small Markdown reader for the agent's replies (headings, lists, tables, code, bold, links) ----------
   const SAFE_LINK = /^https:\/\/(github\.com\/Interactive-Active-AI\/|interactive-active-ai\.github\.io\/|arxiv\.org\/|(www\.)?alphaxiv\.org\/|neurips\.cc\/|nips\.cc\/|mlanthology\.org\/)/;
@@ -263,12 +362,13 @@
   const zoomBox = h('div', { class: 'tl-zoom' });
   const svgHost = h('div', { class: 'tl-plot' });
   const legend = h('div', { class: 'tl-legend' });
+  const kpiBox = h('section', { class: 'session-kpi', 'aria-label': S.kpi.aria });
   const figure = h('section', { class: 'tl-card' }, [h('div', { class: 'tl-controls' }, [chips, zoomBox]), svgHost, legend]);
   const listBox = h('div', { class: 'steps' });
   const detail = h('div', { class: 'detail', tabindex: '-1' });
   const explorer = h('section', { class: 'explorer' }, [listBox, detail]);
   const tableBox = h('section', { class: 'exp-table' });
-  mount.append(figure, explorer, tableBox);
+  mount.append(kpiBox, figure, explorer, tableBox);
 
   // ---------- timeline ----------
   const TL = { svg: null, W: 0, geo: null, raf: 0 };
@@ -319,17 +419,18 @@
     const wide = W >= 720;
     const gut = wide ? 124 : 0, labelRow = wide ? 0 : 15;
     const left = gut + 6, right = W - 10, width = right - left;
-    let y = 0;
-    const axisY = 15; y = 24;
-    const phaseY = y; y += 24 + 8;
+    // From the top: the steps of the post, the phases inside them, the clock, then the four lanes.
+    const stepY = 2, phaseY = stepY + 19, axisY = phaseY + 22 + 17, bodyY = axisY + 7;
+    let y = bodyY + 6;
     const lane = {};
-    for (const [key, hgt] of [['human', 20], ['agent', 26], ['events', 20], ['exps', EXP_ROWS * PITCH + 4]]) {
+    for (const [key, hgt] of [['human', 20], ['agent', 26], ['events', 20], ['exps', EXP_H]]) {
       y += labelRow;
       lane[key] = { y, h: hgt };
       y += hgt + (wide ? 12 : 8);
     }
     const H = y + 2;
     TL.geo = { left, right, width, W, H, lane, wide };
+    legend.classList.toggle('is-narrow', !wide);
     const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': S.aria, class: 'tl-svg' });
     const C = {
       human: css('--c-human'), wake: css('--c-wake'), side: css('--c-side'), ref: css('--c-ref'), cand: css('--c-cand'), final: css('--c-final'),
@@ -342,12 +443,12 @@
     const { a, b } = state.view;
     const vis = (t0, t1) => t1 >= a && t0 <= b;
 
-    // Night shading (midnight to 8 am, local time) and the time axis.
+    // Night shading (midnight to 8 am, local time) and the clock.
     const g0 = s('g', { 'clip-path': 'url(#tl-clip)' }, svg);
     const dayBase = START + TZ;
     for (let d = Math.floor((dayBase + a) / 86400); d <= Math.floor((dayBase + b) / 86400); d++) {
       const n0 = d * 86400 - dayBase, n1 = n0 + 8 * 3600;
-      if (vis(n0, n1)) s('rect', { x: x(n0), y: phaseY + 26, width: Math.max(0, x(n1) - x(n0)), height: H - phaseY - 28, fill: C.wash, opacity: 0.55 }, g0);
+      if (vis(n0, n1)) s('rect', { x: x(n0), y: bodyY, width: Math.max(0, x(n1) - x(n0)), height: H - bodyY - 2, fill: C.wash, opacity: 0.55 }, g0);
     }
     const tk = ticks();
     const dayPx = 86400 * (width / (b - a));
@@ -356,10 +457,10 @@
     tk.list.forEach((t) => {
       const midnight = ((START + t + TZ) % 86400 + 86400) % 86400 === 0;
       const px = x(t);
-      s('line', { x1: px, x2: px, y1: phaseY - 3, y2: H - 2, stroke: C.grid, 'stroke-width': 1 }, g0);
+      s('line', { x1: px, x2: px, y1: bodyY, y2: H - 2, stroke: C.grid, 'stroke-width': 1 }, g0);
       const daily = tk.step >= 86400;
       const text = daily || midnight ? (dayPx < 74 ? shortDay(t) : fmtDay(t)) : fmtClock(t);
-      const need = text.length * (ZH && /[月日]/.test(text) ? 9 : 6.6) + 10;
+      const need = textW(text, 11.5, midnight ? 600 : 400) + 12;
       if (px - lastLabel < need && !midnight) return;
       if (px - lastLabel < need * 0.8) return;
       lastLabel = px;
@@ -368,7 +469,13 @@
       label.textContent = text;
     });
 
-    // Lane labels.
+    // Names of the two header rows and of the lanes.
+    if (wide) {
+      [[S.lanes.steps, stepY + 11], [S.lanes.phases, phaseY + 15.5]].forEach(([name, yy]) => {
+        const text = s('text', { x: gut - 8, y: yy, 'text-anchor': 'end', 'font-size': 12, fill: C.muted }, svg);
+        text.textContent = name;
+      });
+    }
     for (const key of ['human', 'agent', 'events', 'exps']) {
       const ln = lane[key];
       const text = s('text', wide ? { x: gut - 8, y: ln.y + Math.min(ln.h, 24) / 2 + 4, 'text-anchor': 'end' } : { x: left, y: ln.y - 4 }, svg);
@@ -380,21 +487,41 @@
 
     const g = s('g', { 'clip-path': 'url(#tl-clip)', class: 'tl-marks' }, svg);
 
-    // Phases.
+    // Steps of the post: a name over a rule in the step's colour. The name may run on into the gap before the next step.
+    STEPS.forEach((sp, k) => {
+      if (!vis(sp.t0, sp.t1)) return;
+      const x0 = Math.max(x(sp.t0), left - 4) + 1, x1 = Math.min(x(sp.t1), right + 4) - 1;
+      if (x1 - x0 < 2) return;
+      const next = STEPS[k + 1];
+      const room = Math.min(next ? x(next.t0) - 12 : right, right) - x0 - 1;
+      const box = s('g', { class: 'tl-step', 'data-step': sp.step }, g);
+      s('rect', { x: x0, y: stepY - 2, width: x1 - x0, height: 19, fill: 'transparent' }, box);
+      s('line', { x1: x0 + 1.5, x2: x1 - 1.5, y1: stepY + 15.5, y2: stepY + 15.5, stroke: css(`--step-${sp.step}-line`), 'stroke-width': 3, 'stroke-linecap': 'round' }, box);
+      const lead = S.step(sp.step);
+      const text = fitText([`${lead} · ${S.stepNames[sp.step]}`, `${lead} · ${S.stepShort[sp.step]}`, lead], room, 11, 700);
+      if (!text) return;
+      const label = s('text', { x: x0 + 1, y: stepY + 11, 'font-size': 11, 'font-weight': 700, fill: C.ink }, box);
+      label.textContent = lead;
+      if (text.length > lead.length) { const rest = s('tspan', { 'font-weight': 500, fill: C.ink2 }, label); rest.textContent = text.slice(lead.length); }
+    });
+
+    // Phases. A name that does not fit gives way to a shorter one, then to a cut one.
     D.phases.forEach((p) => {
       if (!vis(p.t0, p.t1)) return;
       const x0 = Math.max(x(p.t0), left - 4) + 1, x1 = Math.min(x(p.t1), right + 4) - 1;
       if (x1 - x0 < 2) return;
       const box = s('g', { class: 'tl-phase', 'data-phase': p.id }, g);
       s('rect', { x: x0, y: phaseY, width: x1 - x0, height: 22, rx: 6, fill: css(`--step-${p.step}`), stroke: css(`--step-${p.step}-line`), 'stroke-width': 1 }, box);
-      const name = L({ en: p.en, zh: p.zh });
-      const room = x1 - x0 - 12;
-      if (room > 26) {
-        const label = s('text', { x: x0 + 7, y: phaseY + 15, 'font-size': 11.5, fill: C.ink2, 'font-weight': 600 }, box);
-        label.textContent = name;
-        const approx = name.length * (ZH ? 12 : 6.3);
-        if (approx > room) label.textContent = name.slice(0, Math.max(1, Math.floor(room / (ZH ? 12 : 6.3)) - 1)) + '…';
+      const name = L({ en: p.en, zh: p.zh }), short = S.phaseShort[p.id];
+      const room = x1 - x0 - 13;
+      let text = fitText([name, short], room, 11.5, 600);
+      if (!text && room > 22) {
+        const base = short || name, least = ZH ? 2 : 3;
+        let n = base.length - 1;
+        while (n >= least && textW(base.slice(0, n) + '…', 11.5, 600) > room) n--;
+        if (n >= least) text = base.slice(0, n) + '…';
       }
+      if (text) { const label = s('text', { x: x0 + 7, y: phaseY + 15, 'font-size': 11.5, fill: C.ink2, 'font-weight': 600 }, box); label.textContent = text; }
     });
 
     const selTurn = state.sel && state.sel.type === 'turn' ? turnById.get(state.sel.id) : null;
@@ -448,22 +575,47 @@
       s('rect', { x: key * 2 - 0.75, y: al.y + 13, width: 1.5, height: hgt, fill: C.mark, opacity: 0.5 }, g);
     });
 
-    // Key events.
+    // Key events. Reviews that fall on top of each other are drawn as one square with their number in it, and a square
+    // that would cover another mark is moved aside by a few pixels. Each event keeps the place it was drawn at (ev.px).
     const el = lane.events, ey = el.y + el.h / 2;
-    events.forEach((ev) => {
-      if (!vis(ev.t, ev.t) || ev.kind === 'session') return;
-      const px = x(ev.t);
-      const grp = s('g', { class: 'tl-hit', 'data-event': events.indexOf(ev) }, g);
-      if (ev.turn != null) grp.setAttribute('data-turn', ev.turn);
-      s('circle', { cx: px, cy: ey, r: 11, fill: 'transparent' }, grp);
-      glyph(grp, ev.kind, px, ey, C);
+    const marks = [];
+    events.forEach((ev, k) => { ev.px = x(ev.t); ev.pile = null; if (ev.kind !== 'session') marks.push({ ev, k }); });
+    const piles = [];
+    marks.filter((m) => m.ev.kind === 'review').forEach((m) => {
+      const last = piles[piles.length - 1];
+      if (last && m.ev.px - last[0].ev.px < 12) last.push(m); else piles.push([m]);
     });
+    const fixed = marks.filter((m) => m.ev.kind !== 'review');
+    const drawMark = (m, px, n) => {
+      if (px < left - 14 || px > right + 14) return;
+      const grp = s('g', { class: 'tl-hit', 'data-event': m.k }, g);
+      if (m.ev.turn != null) grp.setAttribute('data-turn', m.ev.turn);
+      s('circle', { cx: px, cy: ey, r: 11, fill: 'transparent' }, grp);
+      if (n > 1) {
+        s('rect', { x: px - 6.5, y: ey - 6.5, width: 13, height: 13, rx: 3, fill: C.surface, stroke: C.mark, 'stroke-width': 1.6 }, grp);
+        const count = s('text', { x: px, y: ey + 3.4, 'font-size': 9.5, 'font-weight': 700, 'text-anchor': 'middle', fill: C.ink2 }, grp);
+        count.textContent = n;
+      } else glyph(grp, m.ev.kind, px, ey, C);
+    };
+    fixed.forEach((m) => { if (m.ev.kind === 'compact') drawMark(m, m.ev.px, 1); });
+    piles.forEach((pile) => {
+      const n = pile.length, half = n > 1 ? 6.5 : 4.5;
+      let px = pile.reduce((sum, m) => sum + m.ev.px, 0) / n;
+      fixed.forEach((o) => {
+        const need = half + (o.ev.kind === 'compact' ? 4.5 : 8);
+        if (Math.abs(o.ev.px - px) < need) px = o.ev.px + (px >= o.ev.px ? need : -need);
+      });
+      pile.forEach((m) => { m.ev.px = px; m.ev.pile = n > 1 ? { n, first: pile[0].k, last: pile[n - 1].k } : null; });
+      drawMark(pile[0], px, n);
+    });
+    fixed.forEach((m) => { if (m.ev.kind === 'ask') drawMark(m, m.ev.px, 1); });
+    fixed.forEach((m) => { if (m.ev.kind === 'web') drawMark(m, m.ev.px, 1); });
 
     // Threads between the agent's turns and its experiments: down at a launch, back up when the result reaches the agent.
     const xl = lane.exps;
     const threads = s('g', { class: 'tl-threads', fill: 'none' }, g);
     exps.forEach((e) => {
-      const cy = xl.y + 5 + e.row * PITCH, base = al.y + 10;
+      const cy = xl.y + e.dy, base = al.y + 10;
       const lt = turnById.get(e.launchTurn), st = turnById.get(e.seenTurn);
       const strong = (selTurn && related.has(e.id)) || selExp === e;
       const style = { stroke: strong ? C.ink : C.mark, 'stroke-width': strong ? 1 : 0.8, opacity: strong ? 0.6 : 0.2 };
@@ -479,13 +631,16 @@
 
     // Experiments.
     const showEvals = pxPerSec * 3600 >= 44, labelRuns = pxPerSec * 3600 >= 24;
+    const taken = [];                 // labels already placed on the caption lines: { line, x0, x1 }
+    let namedGroup = null;            // the group whose caption is replaced by the full run's own label
     exps.forEach((e) => {
       if (!vis(e.launch, e.end)) return;
-      const cy = xl.y + 5 + e.row * PITCH;
-      const color = e.final ? C.final : (e.group === 'r1' || e.group === 'r2' || e.group === 'r3') ? C.cand : C.ref;
+      const cy = xl.y + e.dy;
+      const color = e.final ? C.final : CAND.has(e.group) ? C.cand : C.ref;
       const dim = (related.size && !related.has(e.id)) || (selExp && selExp !== e);
+      const tail = e.status === 'failed' || e.status === 'cancelled' || won(e) ? 9 : 0;      // room for the mark after the bar
       const grp = s('g', { class: 'tl-hit tl-exp', 'data-exp': e.id, opacity: dim ? 0.38 : 1 }, g);
-      s('rect', { x: x(e.launch) - 3, y: cy - 4.5, width: Math.max(8, x(e.end) - x(e.launch)) + 6, height: 9, fill: 'transparent' }, grp);
+      s('rect', { x: x(e.launch) - 3, y: cy - 4.5, width: Math.max(8, x(e.end) - x(e.launch)) + 6 + tail, height: 9, fill: 'transparent' }, grp);
       e.segs.forEach((seg) => {
         const [c0, st, en] = seg;
         const waitEnd = st == null ? en : st;
@@ -496,42 +651,86 @@
       const ex = x(e.end);
       if (e.status === 'failed') cross(grp, ex + 5, cy, C.ink);
       else if (e.status === 'cancelled') s('circle', { cx: ex + 4.5, cy, r: 2.6, fill: C.surface, stroke: C.mark, 'stroke-width': 1.3 }, grp);
+      else if (won(e)) check(grp, ex + 6, cy, C.ink, 1.6);
       if (showEvals && e.evals) e.evals.forEach((ev) => { if (ev[1] > 0 && vis(ev[0], ev[0])) s('rect', { x: x(ev[0]) - 0.6, y: cy - 3, width: 1.2, height: 6, fill: C.surface }, grp); });
-      if (selExp === e) s('rect', { x: x(e.launch) - 3, y: cy - 5.5, width: Math.max(8, x(e.end) - x(e.launch)) + 6 + (e.status === 'succeeded' || e.status === 'segment' ? 0 : 8), height: 11, rx: 4, fill: 'none', stroke: C.ink, 'stroke-width': 1.3 }, grp);
-      // Direct labels. The two segments of the full run are always named; other runs are named once the view is close
+      if (selExp === e) s('rect', { x: x(e.launch) - 3, y: cy - 5.5, width: Math.max(8, x(e.end) - x(e.launch)) + 6 + tail, height: 11, rx: 4, fill: 'none', stroke: C.ink, 'stroke-width': 1.3 }, grp);
+      // Direct labels. The first segment of the full run is always named; other runs are named once the view is close
       // enough, to the left of their launch point in their own row (or after their end when there is no room there).
       if (e.id === 'formal-1') {
         const x0 = Math.max(x(e.segs[0][1]), left) + 6, room = Math.min(x(e.end), right) - x0;
-        const full = `${expName(e)} · ${L(D.scales.L)}`, wide = (t) => t.length * (/[\u3400-\u9fff]/.test(t) ? 8.5 : 5.6);
-        const text = wide(full) <= room ? full : wide(expName(e)) <= room ? expName(e) : '';
-        if (text) { const lab = s('text', { x: x0, y: cy - 6, 'font-size': 10.5, fill: C.ink2 }, grp); lab.textContent = text; }
+        const text = fitText([`${expName(e)} · ${L(D.scales.L)}`, expName(e)], room, 10.5, 600);
+        if (text) {
+          const bd = bands.find((v) => v.group === e.group);
+          const onLine = bd && e.dy === bd.top + CAPTION + 5;                    // in the first row of its band: the label takes the caption line
+          const lab = s('text', { x: x0, y: onLine ? xl.y + bd.top + 10.5 : cy - 6, 'font-size': 10.5, 'font-weight': 600, fill: C.ink }, grp);
+          lab.textContent = text;
+          if (onLine) { taken.push({ line: bd.top, x0, x1: x0 + textW(text, 10.5, 600) }); namedGroup = e.group; }
+        }
       } else if (labelRuns && e.scale !== 'L') {
-        const name = expName(e), wName = name.length * (/[\u3400-\u9fff]/.test(name) ? 10 : 5.4) + 4;
-        const floor = Math.max(left, e.prev ? x(e.prev.end) + 12 : left);
-        const xr = x(e.launch) - 6;
-        const next = exps.find((o) => o.row === e.row && o.launch >= e.end);
+        const name = expName(e), wName = textW(name, 10, 400) + 4;
+        const floor = Math.max(left, e.prev ? x(e.prev.end) + 14 : left);
+        const xr = x(e.launch) - 6, after = ex + (tail ? 13 : 7);
         if (xr - wName >= floor) { const lab = s('text', { x: xr, y: cy + 3.5, 'font-size': 10, 'text-anchor': 'end', fill: C.muted }, grp); lab.textContent = name; }
-        else if (x(e.end) + 12 + wName <= Math.min(right, next ? x(next.launch) - 8 : right)) { const lab = s('text', { x: x(e.end) + 11, y: cy + 3.5, 'font-size': 10, fill: C.muted }, grp); lab.textContent = name; }
+        else if (after + wName <= Math.min(right, e.next ? x(e.next.launch) - 8 : right)) { const lab = s('text', { x: after, y: cy + 3.5, 'font-size': 10, fill: C.muted }, grp); lab.textContent = name; }
       }
     });
 
-    // Crosshair (drawn on pointer move).
+    // The name of each group, on the line above its rows: at the group's start, or ending at its end when there is no
+    // room there. A caption gives way to a label that is already on its line. Each group first reserves room for its
+    // shortest name, so that as many groups as possible get one; then each grows to its full name and to the number
+    // of its runs, where there is room.
+    const caps = s('g', { class: 'tl-caps' }, g);
+    const clear = (line, x0, x1, self) => x0 >= left - 1 && x1 <= right + 1
+      && !taken.some((bx) => bx !== self && bx.line === line && x0 < bx.x1 + 14 && x1 > bx.x0 - 14);
+    const placed = [];
+    bands.forEach((bd) => {
+      if (!vis(bd.t0, bd.t1) || bd.group === namedGroup) return;
+      const full = L(D.groups[bd.group]) || bd.group, name = S.groupShort[bd.group] || full, w = textW(name, 10.5, 600);
+      const xs = x(bd.t0), xe = x(bd.t1), x0 = Math.max(xs, left), sticky = xs < left;
+      let box = null;
+      if ((!sticky || x0 + w <= xe) && clear(bd.top, x0, x0 + w)) box = { x0, x1: x0 + w, atEnd: false };
+      else if (xe <= right && clear(bd.top, xe - w, xe)) box = { x0: xe - w, x1: xe, atEnd: true };
+      if (!box) return;
+      Object.assign(box, { line: bd.top, group: bd.group, full, name, more: '', limit: sticky ? xe : Infinity });
+      taken.push(box); placed.push(box);
+    });
+    placed.forEach((box) => {
+      const count = ` · ${S.runs(groupRuns.get(box.group).length)}`;
+      for (const [name, more] of [[box.full, count], [box.full, ''], [box.name, count]]) {
+        const w = textW(name + more, 10.5, 600);
+        const x0 = box.atEnd ? box.x1 - w : box.x0, x1 = box.atEnd ? box.x1 : box.x0 + w;
+        if (x1 > box.limit || !clear(box.line, x0, x1, box)) continue;
+        Object.assign(box, { x0, x1, name, more });
+        break;
+      }
+    });
+    placed.forEach((box) => {
+      const label = s('text', { x: box.x0, y: xl.y + box.line + 10.5, 'font-size': 10.5, 'font-weight': 600, fill: C.ink2, stroke: C.surface, 'stroke-width': 3,
+        'paint-order': 'stroke', 'stroke-linejoin': 'round' }, caps);
+      label.textContent = box.name;
+      if (box.more) { const rest = s('tspan', { 'font-weight': 400, fill: C.muted }, label); rest.textContent = box.more; }
+    });
+
+    // Crosshair (drawn on pointer move): a line through the lanes and the time on the clock's row.
     TL.cross = s('g', { class: 'tl-cross', visibility: 'hidden' }, svg);
-    s('line', { y1: phaseY - 3, y2: H - 2, stroke: C.mark, 'stroke-width': 1, opacity: 0.7 }, TL.cross);
+    s('line', { y1: bodyY, y2: H - 2, stroke: C.mark, 'stroke-width': 1, opacity: 0.7 }, TL.cross);
     const tag = s('g', {}, TL.cross);
-    s('rect', { y: 2, height: 17, rx: 5, fill: C.ink }, tag);
-    s('text', { y: 14.5, 'font-size': 11, fill: C.surface, 'text-anchor': 'middle', 'font-weight': 600 }, tag);
+    s('rect', { y: axisY - 12.5, height: 17, rx: 5, fill: C.ink }, tag);
+    s('text', { y: axisY, 'font-size': 11, fill: C.surface, 'text-anchor': 'middle', 'font-weight': 600 }, tag);
 
     if (TL.svg) TL.svg.replaceWith(svg); else host.append(svg);
     TL.svg = svg;
     chips.querySelectorAll('button').forEach((btn) => btn.classList.toggle('is-on', (btn.dataset.phase || null) === state.phase));
   }
 
+  function check(parent, cx, cy, color, w) {
+    s('path', { d: `M${cx - 3},${cy + 0.3}L${cx - 0.9},${cy + 2.5}L${cx + 3.1},${cy - 2.3}`, fill: 'none', stroke: color, 'stroke-width': w || 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, parent);
+  }
   // An operator input: an approval is a filled circle with a check, any other input is a ring. Returns the radius.
   function inputGlyph(parent, kind, cx, cy, C) {
     if (kind === 'approve') {
       s('circle', { cx, cy, r: 6.5, fill: C.human }, parent);
-      s('path', { d: `M${cx - 3},${cy + 0.3}L${cx - 0.9},${cy + 2.5}L${cx + 3.1},${cy - 2.3}`, fill: 'none', stroke: C.surface, 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, parent);
+      check(parent, cx, cy, C.surface);
       return 6.5;
     }
     s('circle', { cx, cy, r: 4.4, fill: C.surface, stroke: C.human, 'stroke-width': 2 }, parent);
@@ -560,7 +759,7 @@
     else if (kind === 'ask') {
       s('circle', { cx, cy, r: 6, fill: C.human, stroke: C.surface, 'stroke-width': 1.2 }, parent);
       const q = s('text', { x: cx, y: cy + 3.6, 'font-size': 10, 'font-weight': 700, 'text-anchor': 'middle', fill: C.surface }, parent); q.textContent = '?';
-    } else if (kind === 'compact') s('path', { d: `M${cx - 1.8},${cy - 4}V${cy + 4}M${cx + 1.8},${cy - 4}V${cy + 4}`, stroke: C.muted, 'stroke-width': 1.3, 'stroke-linecap': 'round', opacity: 0.75 }, parent);
+    } else if (kind === 'compact') s('path', { d: `M${cx - 1.6},${cy - 3.2}V${cy + 3.2}M${cx + 1.6},${cy - 3.2}V${cy + 3.2}`, stroke: C.muted, 'stroke-width': 1.2, 'stroke-linecap': 'round', opacity: 0.55 }, parent);
   }
 
   // ---------- tooltips ----------
@@ -603,12 +802,13 @@
     if (inLane(lane.events, 4, 4)) {
       let best = null, bd = 12;
       const bonus = { web: 4, ask: 3, review: 1, compact: 0 };
-      events.forEach((ev, k) => { if (ev.kind === 'session') return; const d = Math.abs(x(ev.t) - px) - bonus[ev.kind]; if (d < bd) { bd = d; best = k; } });
+      events.forEach((ev, k) => { if (ev.kind === 'session') return; const d = Math.abs((ev.px != null ? ev.px : x(ev.t)) - px) - bonus[ev.kind]; if (d < bd) { bd = d; best = k; } });
       return best == null ? null : { event: best, turn: events[best].turn };
     }
-    const hit = node && node.closest ? node.closest('.tl-exp, .tl-phase') : null;
+    const hit = node && node.closest ? node.closest('.tl-exp, .tl-phase, .tl-step') : null;
     if (hit && hit.dataset.exp) return { exp: hit.dataset.exp };
     if (hit && hit.dataset.phase) return { phase: hit.dataset.phase };
+    if (hit && hit.dataset.step) return { step: hit.dataset.step };
     return null;
   }
   function describeTarget(hit) {
@@ -622,10 +822,17 @@
       if (e.bpb != null) rows.push([S.exp.devBpb, num(e.bpb, 4)]);
       else if (e.result) rows.push([S.exp.core, num(e.result.core, 2)]);
       else rows.push([S.exp.result, S.exp.status[e.status]]);
+      if (won(e)) rows.push([S.legend.won, null]);
       return () => tipRows(expName(e), rows);
     }
     if (hit.dataset.event != null) {
       const ev = events[+hit.dataset.event];
+      if (ev.pile) {                                 // several reviews drawn as one mark
+        const first = events[ev.pile.first], last = events[ev.pile.last];
+        const rows = [[`${fmtStamp(first.t)} – ${fmtClock(last.t)}`, null]];
+        if (first.title) rows.push([clip(first.title, 70), null]);
+        return () => tipRows(S.reviewsN(ev.pile.n), rows);
+      }
       const title = S.legend[ev.kind];
       const rows = [[fmtStamp(ev.t), null]];
       if (ev.kind === 'web') rows.push([clip(ev.query, 60), null]);
@@ -643,7 +850,11 @@
     }
     if (hit.dataset.phase) {
       const p = phaseById.get(hit.dataset.phase);
-      return () => tipRows(L({ en: p.long_en, zh: p.long_zh }), [[`${fmtStamp(p.t0)} – ${fmtStamp(p.t1)}`, null], [ZH ? '时长' : 'Length', fmtDur(p.t1 - p.t0)]]);
+      return () => tipRows(L({ en: p.long_en, zh: p.long_zh }), [[`${S.step(p.step)} · ${S.stepNames[p.step]}`, null], [`${fmtStamp(p.t0)} – ${fmtStamp(p.t1)}`, null], [S.length, fmtDur(p.t1 - p.t0)]]);
+    }
+    if (hit.dataset.step) {
+      const sp = STEPS.find((v) => v.step === +hit.dataset.step);
+      return () => tipRows(`${S.step(sp.step)} · ${S.stepNames[sp.step]}`, [[`${fmtStamp(sp.t0)} – ${fmtStamp(sp.t1)}`, null], [S.length, fmtDur(sp.t1 - sp.t0)]]);
     }
     return null;
   }
@@ -696,6 +907,7 @@
         else if (hit && hit.event != null && events[hit.event].kind === 'web') select({ type: 'search', id: hit.event }, { from: 'timeline' });
         else if (hit && hit.turn != null) select({ type: 'turn', id: hit.turn, event: hit.event != null ? hit.event : null }, { from: 'timeline' });
         else if (hit && hit.phase) gotoPhase(hit.phase);
+        else if (hit && hit.step) gotoStep(hit.step);
       }
     }
   };
@@ -719,6 +931,15 @@
     const head = listBox.querySelector(`[data-phase-head="${id}"]`);
     if (head) scrollWithin(listScroll(), head, 0);
   }
+  function gotoStep(n) {
+    const sp = STEPS.find((v) => v.step === +n), first = D.phases.find((p) => p.step === +n);
+    if (!sp) return;
+    state.phase = null;
+    const m = Math.max(900, (sp.t1 - sp.t0) * 0.04);
+    setView(sp.t0 - m, sp.t1 + m, true);
+    const head = first && listBox.querySelector(`[data-phase-head="${first.id}"]`);
+    if (head) scrollWithin(listScroll(), head, 0);
+  }
   chips.append(h('button', { type: 'button', class: 'chip', text: S.all, onclick: () => gotoPhase(null) }));
   D.phases.forEach((p) => chips.append(h('button', { type: 'button', class: `chip step-${p.step}`, 'data-phase': p.id, text: L({ en: p.en, zh: p.zh }), title: L({ en: p.long_en, zh: p.long_zh }), onclick: () => gotoPhase(p.id) })));
   const icon = (path) => { const svg = s('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true' }); s('path', { d: path, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg); return svg; };
@@ -732,21 +953,25 @@
     draw(svg);
     return h('span', { class: 'legend-item' }, [svg, h('span', { text: label })]);
   }
+  // One row per lane, in the order of the lanes, so the legend reads as the key to the chart above it.
   function renderLegend() {
     const C = { human: css('--c-human'), wake: css('--c-wake'), side: css('--c-side'), ref: css('--c-ref'), cand: css('--c-cand'), final: css('--c-final'), web: css('--c-web'),
       ink: css('--text-primary'), muted: css('--text-muted'), axis: css('--axis'), surface: css('--surface'), mark: css('--neutral-mark'), wash: css('--wash') };
     const c = D.meta.counts, nApprove = turns.filter((t) => t.kind === 'approve').length;
-    const group = (title, items) => h('div', { class: 'legend-group' }, [h('span', { class: 'legend-title', text: title })].concat(items));
+    const group = (title, items) => h('div', { class: 'legend-group' }, [h('span', { class: 'legend-title', text: title }), h('div', { class: 'legend-items' }, items)]);
+    const turnBar = (fill, opacity) => (g) => s('rect', { x: 3, y: 3, width: 20, height: 8, rx: 2, fill, opacity }, g);
+    const runBar = (fill) => (g) => s('rect', { x: 3, y: 4, width: 20, height: 6, rx: 2, fill }, g);
     legend.replaceChildren(
       group(S.lanes.human, [
         legendItem((g) => inputGlyph(g, 'approve', 13, 7, C), `${S.legend.approve} (${nApprove})`),
         legendItem((g) => inputGlyph(g, 'other', 13, 7, C), `${S.legend.otherInput} (${c.human - nApprove})`),
       ]),
       group(S.lanes.agent, [
-        legendItem((g) => s('rect', { x: 3, y: 3, width: 20, height: 8, rx: 2, fill: C.human }, g), S.legend.turnHuman),
+        legendItem(turnBar(C.human), S.legend.turnHuman),
+        legendItem(turnBar(C.wake), S.legend.turnWake),
         legendItem((g) => s('rect', { x: 3.75, y: 3.75, width: 18.5, height: 6.5, rx: 1.6, fill: C.surface, stroke: C.human, 'stroke-width': 1.5 }, g), `${S.legend.turnResume} (${c.resume})`),
-        legendItem((g) => s('rect', { x: 3, y: 3, width: 20, height: 8, rx: 2, fill: C.wake }, g), S.legend.turnWake),
-        turns.some((t) => t.scope === 'side') ? legendItem((g) => s('rect', { x: 3, y: 3, width: 20, height: 8, rx: 2, fill: C.side, opacity: 0.55 }, g), S.legend.side) : null,
+        legendItem((g) => [5, 6, 3, 9, 4, 7].forEach((hgt, k) => s('rect', { x: 5 + k * 3, y: 2.5, width: 1.5, height: hgt, fill: C.mark, opacity: 0.6 }, g)), S.legend.ticks),
+        turns.some((t) => t.scope === 'side') ? legendItem(turnBar(C.side, 0.55), S.legend.side) : null,
       ]),
       group(S.lanes.events, [
         legendItem((g) => glyph(g, 'web', 13, 7, C), `${S.legend.web} (${c.web})`),
@@ -755,13 +980,33 @@
         legendItem((g) => glyph(g, 'compact', 13, 7, C), `${S.legend.compact} (${c.compact})`),
       ]),
       group(S.lanes.exps, [
-        legendItem((g) => { s('circle', { cx: 3, cy: 7, r: 1.8, fill: C.mark }, g); s('line', { x1: 3, x2: 12, y1: 7, y2: 7, stroke: C.axis, 'stroke-width': 1.5, 'stroke-linecap': 'round' }, g); s('rect', { x: 12, y: 4, width: 12, height: 6, rx: 2, fill: C.cand }, g); }, S.legend.waitRun),
-        legendItem((g) => s('rect', { x: 3, y: 4, width: 20, height: 6, rx: 2, fill: C.ref }, g), S.legend.ref),
-        legendItem((g) => s('rect', { x: 3, y: 4, width: 20, height: 6, rx: 2, fill: C.final }, g), S.legend.final),
+        legendItem((g) => { s('circle', { cx: 3, cy: 7, r: 1.8, fill: C.mark }, g); s('line', { x1: 3, x2: 12, y1: 7, y2: 7, stroke: C.axis, 'stroke-width': 1.5, 'stroke-linecap': 'round' }, g); s('rect', { x: 12, y: 4, width: 12, height: 6, rx: 2, fill: C.mark }, g); }, S.legend.waitRun),
+        legendItem(runBar(C.cand), S.legend.cand),
+        legendItem(runBar(C.ref), S.legend.ref),
+        legendItem(runBar(C.final), S.legend.final),
+        exps.some(won) ? legendItem((g) => check(g, 13, 7, C.ink, 1.6), S.legend.won) : null,
         legendItem((g) => { cross(g, 8, 7, C.ink); s('circle', { cx: 19, cy: 7, r: 2.6, fill: C.surface, stroke: C.mark, 'stroke-width': 1.3 }, g); }, `${S.legend.failed} / ${S.legend.cancelled}`),
         legendItem((g) => s('path', { d: 'M4,12C4,6 22,8 22,2', fill: 'none', stroke: C.mark, 'stroke-width': 1, opacity: 0.7 }, g), S.legend.thread),
       ]),
       h('p', { class: 'legend-hint', text: `${S.legend.night}${ZH ? '。' : '. '}${S.hint}` }),
+    );
+  }
+
+  // The session in six numbers, all counted from the data.
+  function renderKpis() {
+    const K = S.kpi, c = D.meta.counts;
+    const count = (list, test) => list.filter(test).length;
+    const human = turns.filter((t) => t.trig === 'human');
+    const work = turns.reduce((sum, t) => sum + (t.t1 - t.t0), 0);
+    const last = exps.filter((e) => e.result).pop();
+    const cell = (label, value, sub) => h('div', { class: 'kpi-cell' }, [h('span', { class: 'kpi-label', text: label }), h('span', { class: 'kpi-val', text: value }), h('span', { class: 'kpi-sub', text: sub })]);
+    kpiBox.replaceChildren(
+      cell(K.session, fmtDur(SPAN), `${fmtStamp(0)} – ${fmtStamp(SPAN)}`),
+      cell(K.operator, K.operatorVal(human.length), K.operatorSub(count(human, (t) => t.kind === 'brief'), count(human, (t) => t.kind === 'approve'), count(human, (t) => t.kind === 'env'))),
+      cell(K.turns, K.turnsVal(turns.length), K.turnsSub(c.wake, c.human, c.resume)),
+      cell(K.work, fmtDur(work), K.workSub(c.actions.toLocaleString('en-US'))),
+      cell(K.exps, K.expsVal(exps.length), K.expsSub(count(exps, (e) => e.status === 'succeeded' || e.status === 'segment'), count(exps, (e) => e.status === 'failed'), count(exps, (e) => e.status === 'cancelled'))),
+      last ? cell(K.result, `${S.exp.core} ${num(last.result.core, 2)}`, K.resultSub(num(last.result.val_bpb, 4))) : null,
     );
   }
 
@@ -799,19 +1044,22 @@
     const n = key === 'all' ? null : key === 'web' ? searches.length : turns.filter((t) => t.scope === 'path' && FILTERS[key](t)).length;
     filterBar.append(h('button', { type: 'button', class: 'chip small', 'data-filter': key, text: n == null ? S.filters[key] : `${S.filters[key]} ${n}`, onclick: () => { state.filter = key; renderList(); } }));
   });
-  function badge(kind, text, title) { return h('span', { class: `badge b-${kind}`, title, text }); }
+  function badge(kind, text) { return h('span', { class: `badge b-${kind}`, text }); }
+  // One row per turn: what the turn came to (its title) first, then what started it.
   function renderList() {
     filterBar.querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b.dataset.filter === state.filter));
     const keep = FILTERS[state.filter];
     const frag = document.createDocumentFragment();
+    const perPhase = new Map();
+    turns.forEach((t) => { if (t.scope !== 'side' && keep(t)) perPhase.set(t.phase, (perPhase.get(t.phase) || 0) + 1); });
     let phase = null, sideRun = null;
     const flushSide = () => {
       if (!sideRun) return;
       const { first, last, count, key } = sideRun;
       frag.append(h('li', { class: 'step side' }, [
         h('span', { class: 'step-time' }, [h('b', { text: fmtDay(first.t0) }), h('span', { text: fmtClock(first.t0) })]),
-        h('span', { class: 'step-body' }, [h('span', { class: 'step-in', text: `${S.sideTitle} · ${L(D.sides[key])}` }),
-          h('span', { class: 'step-out', text: `${S.sideTurns(count)} · ${fmtClock(first.t0)}–${fmtClock(last.t1)}` })]),
+        h('span', { class: 'step-body' }, [h('span', { class: 'step-from', text: `${S.sideTitle} · ${L(D.sides[key])}` }),
+          h('span', { class: 'step-from', text: `${S.sideTurns(count)} · ${fmtClock(first.t0)}–${fmtClock(last.t1)}` })]),
       ]));
       sideRun = null;
     };
@@ -826,35 +1074,36 @@
       flushSide();
       if (t.phase !== phase) {
         phase = t.phase;
-        const p = phaseById.get(phase);
-        if (p) frag.append(h('li', { class: `step-phase step-${p.step}`, 'data-phase-head': p.id }, [h('span', { text: L({ en: p.long_en, zh: p.long_zh }) }), h('span', { class: 'when', text: `${fmtDay(p.t0)} – ${fmtDay(p.t1)}` })]));
+        const p = phaseById.get(phase), n = perPhase.get(phase);
+        if (p) frag.append(h('li', { class: `step-phase step-${p.step}`, 'data-phase-head': p.id }, [h('span', { text: L({ en: p.long_en, zh: p.long_zh }) }),
+          h('span', { class: 'when', text: `${fmtDay(p.t0)} – ${fmtDay(p.t1)}${n ? ' · ' + S.turnsN(n) : ''}` })]));
       }
       const badges = [];
       const nl = t.launches.length + t.autoLaunches.length;
-      if (nl) badges.push(badge('launch', `▲ ${nl}`, `${S.launched}: ${nl}`));
-      if (t.results.length) badges.push(badge('result', `■ ${t.results.length}`, `${S.resultIn}: ${t.results.length}`));
-      if (t.marks.has('web')) badges.push(badge('web', '◆', S.legend.web));
-      if (t.marks.has('review')) badges.push(badge('review', '□', S.legend.review));
-      if (t.marks.has('ask')) badges.push(badge('ask', '?', S.legend.ask));
+      if (nl) badges.push(badge('launch', S.launchedN(nl)));
+      if (t.results.length) badges.push(badge('result', S.resultsN(t.results.length)));
+      if (t.marks.has('web')) badges.push(badge('web', S.badge.web));
+      if (t.marks.has('review')) badges.push(badge('review', S.badge.review));
+      if (t.marks.has('ask')) badges.push(badge('ask', S.badge.ask));
+      const title = turnTitle(t);
       const btn = h('button', { type: 'button', class: 'step-btn', onclick: () => select({ type: 'turn', id: t.i }, { from: 'list' }) }, [
         h('span', { class: 'step-time' }, [h('b', { text: fmtDay(t.t0) }), h('span', { text: fmtClock(t.t0) })]),
         turnMark(t.trig, t.kind),
         h('span', { class: 'step-body' }, [
-          h('span', { class: 'step-in' }, [h('span', { class: 'who', text: S.who[t.trig] }), clip(turnLine(t), 150)]),
-          h('span', { class: 'step-out', text: turnTitle(t) ? '→ ' + clip(turnTitle(t), 170) : '→ ' + S.noReply }),
+          h('span', { class: 'step-title' + (title ? '' : ' none'), text: title ? clip(title, 170) : S.noReply }),
+          h('span', { class: 'step-from' }, [h('span', { class: 'who', text: S.who[t.trig] }), clip(turnLine(t), 150)]),
           badges.length ? h('span', { class: 'step-badges' }, badges) : null,
         ]),
       ]);
       if (keep(t)) frag.append(h('li', { class: 'step', 'data-turn': t.i }, btn));
       // A web search is an entry of its own, right under the turn it happened in: what was asked and what came back.
       found.forEach(({ ev, k }) => {
-        const first = ev.hits && ev.hits[0] ? ev.hits[0].title : '';
         frag.append(h('li', { class: 'step search', 'data-search': k }, h('button', { type: 'button', class: 'step-btn', onclick: () => select({ type: 'search', id: k }, { from: 'list' }) }, [
           h('span', { class: 'step-time' }, [h('b', { text: fmtDay(ev.t) }), h('span', { text: fmtClock(ev.t) })]),
           searchMark(),
           h('span', { class: 'step-body' }, [
-            h('span', { class: 'step-in' }, [h('span', { class: 'who', text: S.who.web }), clip(ev.query, 150)]),
-            h('span', { class: 'step-out', text: `→ ${S.webLinks(ev.hits.length)}${first ? ': ' + clip(first, 110) : ''}` }),
+            h('span', { class: 'step-title', text: `${S.webTitle} · ${S.webLinks(ev.hits.length)}` }),
+            h('span', { class: 'step-from' }, [h('span', { class: 'who', text: S.webQuery }), clip(ev.query, 150)]),
           ]),
         ])));
       });
@@ -881,10 +1130,17 @@
   }
   function section(label, kids, cls) { return h('section', { class: 'd-sec ' + (cls || '') }, [h('h3', { class: 'd-label', text: label })].concat(kids)); }
 
+  const pathTurns = turns.filter((t) => t.scope !== 'side');
   function renderTurn(t, focusEvent) {
     const p = phaseById.get(t.phase);
+    const k = pathTurns.indexOf(t), prev = k > 0 ? pathTurns[k - 1] : null, next = k >= 0 ? pathTurns[k + 1] : null;
+    const go = (to) => select({ type: 'turn', id: to.i }, { from: 'detail' });
+    const navBtn = (to, label, path) => h('button', { type: 'button', class: 'icon-btn', 'aria-label': label, title: label, disabled: !to, onclick: () => { if (to) go(to); } }, icon(path));
     const head = h('header', { class: 'd-head' }, [
-      h('p', { class: 'eyebrow', text: `${p ? L({ en: p.long_en, zh: p.long_zh }) : ''}` }),
+      h('div', { class: 'd-top' }, [
+        h('p', { class: 'eyebrow', text: p ? `${S.step(p.step)} · ${L({ en: p.long_en, zh: p.long_zh })}` : '' }),
+        k >= 0 ? h('div', { class: 'd-nav' }, [navBtn(prev, S.prev, 'M9.5 3.5L5 8l4.5 4.5'), h('span', { class: 'd-pos', text: S.turnOf(k + 1, pathTurns.length) }), navBtn(next, S.next, 'M6.5 3.5L11 8l-4.5 4.5')]) : null,
+      ]),
       t.scope !== 'side' && turnTitle(t) ? h('h3', { class: 'd-title', text: turnTitle(t) }) : null,
       h('p', { class: 'd-when' }, [h('b', { text: `${S.day(dayNo(t.t0))} · ${fmtStamp(t.t0)}` }), h('span', { text: ` · ${S.worked} ${fmtDur(t.t1 - t.t0)} · ${S.actions(t.n)}` }),
         t.compact ? h('span', { class: 'd-flag', text: ' · ' + S.compacted }) : null]),
@@ -909,25 +1165,30 @@
     // Results that reached the agent in this turn.
     if (t.results.length) {
       kids.push(section(`${S.resultIn} (${t.results.length})`, [h('ul', { class: 'exp-list' }, t.results.map((e) => h('li', {}, [
-        h('span', { class: 'badge b-result', text: '■' }), expLink(e), h('span', { class: 'meta', text: ` · ${S.finished} ${fmtStamp(e.end)} · ${expResult(e)}` }),
+        expLink(e), h('span', { class: 'meta', text: `· ${S.finished} ${fmtStamp(e.end)} · ${expResult(e)}` }), won(e) ? h('span', { class: 'tag t-won', text: S.exp.won }) : null,
       ])))], 'results'));
     }
-    // The stream of actions and notes, with launches placed at their time.
+    // The stream of actions and notes, with launches placed at their time, and above it the count of each kind.
     const rows = (t.stream || []).map((r) => ({ t: r[0], cat: r[1], text: r[2], took: r[3] }));
     t.launches.forEach((e) => rows.push({ t: e.launch, cat: 'launch', exp: e }));
     rows.sort((a, b) => a.t - b.t);
     if (rows.length) {
+      const catName = (cat) => (cat === 'launch' ? S.launched : S.cats[cat] || cat);
+      const mix = new Map();
+      rows.forEach((r) => mix.set(r.cat, (mix.get(r.cat) || 0) + 1));
+      const mixLine = rows.length >= 6 && mix.size > 1 ? h('p', { class: 'mix' }, [...mix].sort((m, n) => n[1] - m[1]).map(([cat, n]) =>
+        h('span', { class: 'mix-item' }, [h('span', { class: `tag t-${cat}`, text: catName(cat) }), h('b', { text: n })]))) : null;
       const ol = h('ol', { class: 'stream' });
       rows.forEach((r) => {
         const time = h('time', { text: fmtClock(r.t, true) });
         if (r.cat === 'launch') {
-          ol.append(h('li', { class: 'row launch' }, [time, h('span', { class: 'tag t-launch', text: '▲ ' + S.launched }), h('span', { class: 'what' }, [expLink(r.exp), h('span', { class: 'meta', text: ` · ${expGroup(r.exp)} · ${L(D.scales[r.exp.scale])}` })])]));
+          ol.append(h('li', { class: 'row launch' }, [time, h('span', { class: 'tag t-launch', text: S.launched }), h('span', { class: 'what' }, [expLink(r.exp), h('span', { class: 'meta', text: ` · ${expGroup(r.exp)} · ${L(D.scales[r.exp.scale])}` })])]));
         } else if (r.cat === 'note') {
           ol.append(h('li', { class: 'row note' }, [time, h('span', { class: 'tag t-note', text: S.cats.note }), h('div', { class: 'what', lang: 'en' }, markdown(r.text))]));
         } else {
           const what = h('span', { class: 'what', text: r.text });
           if (r.took >= 90) what.append(h('span', { class: 'meta', text: ` · ${fmtDur(r.took)}` }));
-          const li = h('li', { class: `row c-${r.cat}` }, [time, h('span', { class: `tag t-${r.cat}`, text: S.cats[r.cat] || r.cat }), what]);
+          const li = h('li', { class: `row c-${r.cat}` }, [time, h('span', { class: `tag t-${r.cat}`, text: catName(r.cat) }), what]);
           ol.append(li);
           const ev = events.find((v) => v.turn === t.i && v.t === r.t && v.kind === r.cat);
           if (ev && ev.kind === 'web') {
@@ -937,13 +1198,19 @@
           if (r.cat === 'review') li.classList.add('special');
         }
       });
-      kids.push(section(`${S.stream} (${rows.length})`, [ol, t.hidden ? h('p', { class: 'stream-note', text: S.hiddenActs(t.hidden) }) : null], 'stream-sec'));
+      kids.push(section(`${S.stream} (${rows.length})`, [mixLine, ol, t.hidden ? h('p', { class: 'stream-note', text: S.hiddenActs(t.hidden) }) : null], 'stream-sec'));
     }
     if (t.autoLaunches.length) {
-      kids.push(section(S.launchedAuto, [h('ul', { class: 'exp-list' }, t.autoLaunches.map((e) => h('li', {}, [h('span', { class: 'badge b-launch', text: '▲' }), expLink(e), h('span', { class: 'meta', text: ` · ${fmtStamp(e.launch)} · ${L(D.scales[e.scale])}` })])))]));
+      kids.push(section(S.launchedAuto, [h('ul', { class: 'exp-list' }, t.autoLaunches.map((e) => h('li', {}, [expLink(e), h('span', { class: 'meta', text: `· ${fmtStamp(e.launch)} · ${L(D.scales[e.scale])}` })])))]));
     }
-    // Output.
+    // Reply.
     kids.push(section(S.output + (t.tr ? ' · ' + S.inputTranslated : ''), [t.out ? h('div', { class: 'bubble agent', lang: 'en' }, markdown(t.out)) : h('p', { class: 'd-side', text: S.noReply })], 'out-sec'));
+    // The way on: the turns before and after, and the part of the post this phase belongs to.
+    kids.push(h('footer', { class: 'd-foot' }, [
+      prev ? turnLink(prev.i, `← ${S.prev}`) : h('span'),
+      p && p.blog ? h('a', { class: 'd-post', href: '../' + p.blog, text: `${S.inPost} ↗` }) : h('span'),
+      next ? turnLink(next.i, `${S.next} →`) : h('span'),
+    ]));
     return kids;
   }
   function markdownPlain(text) {
@@ -985,7 +1252,7 @@
     fact(S.exp.started, firstStart ? `${fmtStamp(firstStart[1])} · ${S.exp.waited} ${fmtDur(e.wait)}` : S.exp.neverRan);
     fact(S.exp.ended, `${fmtStamp(e.end)}${e.ran ? ` · ${S.exp.ran} ${fmtDur(e.ran)}` : ''}${e.segs.length > 1 ? ` · ${S.exp.segments(e.segs.length)}` : ''}`);
     let result = expResult(e);
-    if (e.bpb != null && e.scale === 'M' && e.group !== 'base') result += ` · ${e.bpb < D.winLine ? S.exp.beat : S.exp.notBeat} (${S.exp.line} ${num(D.winLine, 4)})`;
+    if (e.bpb != null && e.scale === 'M' && e.group !== 'base') result += ` · ${e.bpb < D.winLine ? S.exp.beat : S.exp.notBeat} (${S.exp.line} ${num(D.winLine, 5)})`;
     fact(S.exp.result, result);
     kids.push(facts);
     if (e.evals && e.evals.length > 2) {
@@ -996,8 +1263,8 @@
       kids.push(section(S.exp.evals, [h('div', { class: 'evals-wrap' }, [sparkline(e), h('div', { class: 'md-table' }, tbl)])]));
     }
     const links = h('p', { class: 'd-links' });
-    if (e.launchTurn != null && turnById.get(e.launchTurn).scope === 'path') links.append(turnLink(e.launchTurn, '▲ ' + S.exp.toLaunch));
-    if (e.seenTurn != null && e.seenTurn !== e.launchTurn) links.append(turnLink(e.seenTurn, '■ ' + S.exp.toResult));
+    if (e.launchTurn != null && turnById.get(e.launchTurn).scope === 'path') links.append(turnLink(e.launchTurn, S.exp.toLaunch));
+    if (e.seenTurn != null && e.seenTurn !== e.launchTurn) links.append(turnLink(e.seenTurn, S.exp.toResult));
     kids.push(links);
     return kids;
   }
@@ -1035,21 +1302,30 @@
   // ---------- experiments table ----------
   function renderTable() {
     const T = S.table;
-    const body = exps.map((e) => h('tr', { 'data-exp': e.id, tabindex: '0', onclick: () => select({ type: 'exp', id: e.id }, { from: 'table' }),
-      onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); select({ type: 'exp', id: e.id }, { from: 'table' }); } } }, [
-      h('td', { text: expGroup(e) }),
+    const pick = (e) => select({ type: 'exp', id: e.id }, { from: 'table' });
+    const row = (e) => h('tr', { 'data-exp': e.id, tabindex: '0', onclick: () => pick(e),
+      onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(e); } } }, [
       h('td', {}, e.final ? h('strong', { text: expName(e) }) : expName(e)),
       h('td', { text: L(D.scales[e.scale]) }),
       h('td', { class: 'nw', text: fmtStamp(e.launch) }),
       h('td', { class: 'num', text: fmtDur(e.wait) }),
       h('td', { class: 'num', text: e.ran ? fmtDur(e.ran) : '–' }),
       h('td', { class: 'num', text: e.bpb != null ? num(e.bpb, 4) : e.result ? `CORE ${num(e.result.core, 2)}` : '–' }),
-      h('td', { text: S.exp.status[e.status] }),
-    ]));
+      h('td', { class: 'nw' }, [S.exp.status[e.status], won(e) ? h('span', { class: 'tag t-won', text: S.exp.won }) : null]),
+    ]);
+    // One block per group, in the order the groups ran.
+    const body = [];
+    groupOrder.forEach((gk) => {
+      const runs = groupRuns.get(gk);
+      if (!runs.length) return;
+      body.push(h('tr', { class: 'grp' }, h('th', { colspan: '7', scope: 'colgroup' }, [L(D.groups[gk]) || gk, h('span', { class: 'meta', text: ` · ${S.runs(runs.length)}` })])));
+      runs.forEach((e) => body.push(row(e)));
+    });
     tableBox.replaceChildren(
-      h('h2', { text: T.title }),
+      h('h2', { text: T.title(exps.length) }),
+      h('p', { class: 'table-note', text: T.note(num(D.winLine, 5)) }),
       h('div', { class: 'table-wrap' }, h('table', { class: 'exps' }, [
-        h('thead', {}, h('tr', {}, [h('th', { text: T.group }), h('th', { text: T.model }), h('th', { text: T.scale }), h('th', { text: T.launched }), h('th', { class: 'num', text: T.waited }),
+        h('thead', {}, h('tr', {}, [h('th', { text: T.model }), h('th', { text: T.scale }), h('th', { text: T.launched }), h('th', { class: 'num', text: T.waited }),
           h('th', { class: 'num', text: T.ran }), h('th', { class: 'num', text: T.result }), h('th', { text: T.outcome })])),
         h('tbody', {}, body),
       ])),
@@ -1087,6 +1363,7 @@
   }
 
   // ---------- start ----------
+  renderKpis();
   renderLegend();
   renderList();
   renderTable();
@@ -1100,6 +1377,7 @@
   };
   select(fromHash() || { type: 'turn', id: turns.find((t) => t.scope === 'path').i }, { from: 'init', silent: true });
   window.addEventListener('hashchange', () => { const sel = fromHash(); if (sel) select(sel, { from: 'hash', silent: true }); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure.cache.clear(); drawSoon(); });      // widths again, in the loaded font
   let lastW = 0;
   new ResizeObserver(() => { const w = svgHost.clientWidth; if (w !== lastW) { lastW = w; drawSoon(); } }).observe(svgHost);
   document.addEventListener('blog:theme', () => { renderLegend(); draw(); if (state.sel && state.sel.type === 'exp') renderDetail(); });

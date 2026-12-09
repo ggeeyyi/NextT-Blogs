@@ -39,22 +39,23 @@
     <p class="back"><a href="../">← How Opus Found AttnRes-Canon</a></p>
     <p class="eyebrow">NextTransformer Blog / Arena v1</p>
     <h1>The Research Trace<span class="sr">: </span><em>behind AttnRes-Canon</em></h1>
-    <p class="trace-intro">This page replays the session in which Claude Opus 5.5 found AttnRes-Canon, the story told in <a href="../">the post</a>. One time axis carries what the operator approved, when the agent worked, each experiment from launch to result, the reviews it asked for and its one web search. Pick any turn to read its input, what the agent did and what it answered. Times are UTC+8.</p>
+    <p class="trace-intro">This is the record behind <a href="../">the post</a>: the single session, six and a half days long, in which Claude Opus 5.5 found AttnRes-Canon. The operator wrote the opening brief, made one decision about the environment and approved seven plans; the agent proposed those plans and ran the 45 experiments. The time axis shows who did what and when. Open any turn to read what started it, what the agent did and what it replied. Times are UTC+8. <a class="more" href="#how-to-read">How to read this page ↓</a></p>
   </header>
 
   <div id="trace-app"></div>
   <noscript><p>This page needs JavaScript to draw the trace.</p></noscript>
 
-  <section class="trace-notes">
+  <section class="trace-notes" id="how-to-read">
     <h2>How to read it</h2>
     <ul>
-      <li>A turn starts when the operator sends an input, or when a background watcher that the agent set earlier finishes (for example “wait until any run ends”). Four turns, drawn as outlined bars, start after the operator resumed a stalled session without a new instruction. Between turns the agent is idle.</li>
-      <li>An experiment is a thin line while it waits for GPUs and a bar while it trains. “Result back” marks the first turn shown here after the run finished.</li>
-      <li>The operator's inputs are shown in English. The opening brief is translated in full; the later ones are summarized as what was approved, with the compute budget where one was set. An approval is a circle with a check.</li>
-      <li>Exchanges off the main line of the research are left out: status checks, side questions, housekeeping and work unrelated to the research.</li>
-      <li>The agent's replies and notes are in English. Replies marked “translated” are translations, as are some of the notes.</li>
-      <li>The agent's one web search has an entry of its own in the list of turns, with the query and everything the search returned.</li>
-      <li>Names of the compute cluster, file paths and job names are replaced with neutral words, and passages about the cluster's state and interfaces or about publishing logistics are removed, so some replies are shorter than the agent wrote them.</li>
+      <li><b>Steps and phases.</b> The two rows at the top divide the session the way the post does: Step 1, early exploration; Step 2, workflow design and three rounds of search; Step 3, full training. Under each step are its phases. Click a step or a phase to zoom in on it.</li>
+      <li><b>Turns.</b> A turn starts when the operator sends an input, or when a background watcher that the agent set earlier finishes (for example “wait until any run ends”). Four turns, drawn as outlined bars, start after the operator resumed a stalled session without a new instruction. The ticks under a turn are the agent's actions. Between turns the agent is idle.</li>
+      <li><b>Experiments.</b> A run is a thin line while it waits for GPUs and a bar while it trains. Runs are grouped by purpose, and the baselines and the three rounds of the search each have rows of their own. A check after a bar marks a candidate that beat the winning line. The line back up from a run ends at the first turn shown here after the run finished; that turn lists it under “Results received”.</li>
+      <li><b>Key events.</b> A diamond is a web search. The agent made one, and it has an entry of its own in the list of turns, with the query and everything the search returned. A square is a review by Codex; a number in a square counts reviews too close together to draw apart. A pair of short lines marks a moment when the agent's context was compacted.</li>
+      <li><b>Operator inputs.</b> They are shown in English. The opening brief is translated in full; the later ones are summarized as what was approved, with the compute budget where one was set. An approval is a circle with a check.</li>
+      <li><b>Replies and notes.</b> The agent's replies and notes are in English. Replies marked “translated” are translations, as are some of the notes.</li>
+      <li><b>What is left out.</b> Exchanges off the main line of the research: status checks, side questions, housekeeping and work unrelated to the research. The numbers at the top of the page count what is shown.</li>
+      <li><b>What is replaced.</b> Names of the compute cluster, file paths and job names are replaced with neutral words, and passages about the cluster's state and interfaces or about publishing logistics are removed, so some replies are shorter than the agent wrote them.</li>
     </ul>
   </section>
 </article>
