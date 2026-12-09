@@ -35,19 +35,23 @@
     },
     all: '全程', zoomIn: '放大', zoomOut: '缩小', replay: '重放',
     legend: {
-      brief: '任务起点（L0 零人工干预）',
+      brief: '任务起点（L0，无人介入）',
       code: '关键代码或结构改动',
       pivot: '策略转向 / 批量取消',
       breakthrough: 'dev BPB 突破',
       submit: '校验并 finalize 提交',
-      waitRun: '排队等待（细线）→ GPU 训练（色条）',
+      waitRun: '排队（细线）→ 训练（色条）',
       ctrl: '同会话对照（AttnRes-Canon）',
       cand: '探索候选',
       final: '入选 / 提交方案',
       cancelled: '已取消',
-      spendLine: '累计计费 FLOPs（占 1.96×10²⁰ 额度 %）',
+      spendLine: '累计计费 FLOPs（占 1.96×10²⁰ 额度的百分比）',
       devLine: '相对同步数对照的 dev BPB 差值（越低越好）',
-      noCtrl: '无同步数对照的运行（独立标出）',
+      noCtrl: '该步数没有对照',
+      worse: '差于对照',
+      best: '当前最好',
+      band: '平局带 ±0.00192',
+      title: '图例',
       night: '浅色竖带为北京时间 00:00–08:00',
     },
     hint: '拖动可平移，Ctrl + 滚轮或双指可缩放，点击任一里程碑、色条或散点查看详情。',
@@ -167,19 +171,23 @@
     },
     all: 'Whole session', zoomIn: 'Zoom in', zoomOut: 'Zoom out', replay: 'Replay',
     legend: {
-      brief: 'Opening task brief (L0, zero human input)',
-      code: 'Key code / architectural revision',
-      pivot: 'Strategic pivot / cancellation wave',
+      brief: 'Task brief (session start)',
+      code: 'Code or architecture revision',
+      pivot: 'Pivot / cancellation wave',
       breakthrough: 'Dev BPB breakthrough',
-      submit: 'Validated & finalized submission',
-      waitRun: 'Queued wait (thin line) → GPU training (bar)',
+      submit: 'Validated and finalized',
+      waitRun: 'Queued (thin line), then training (bar)',
       ctrl: 'Session control (AttnRes-Canon)',
       cand: 'Exploration candidate',
       final: 'Selected / submitted design',
       cancelled: 'Cancelled',
-      spendLine: 'Cumulative metered FLOPs (% of 1.96×10²⁰ wallet)',
-      devLine: 'Dev BPB delta vs same-step control (lower is better)',
-      noCtrl: 'Run without same-step control (shown separately)',
+      spendLine: 'Cumulative metered FLOPs, % of the 1.96×10²⁰ wallet',
+      devLine: 'Dev BPB minus the control at the same step (lower is better)',
+      noCtrl: 'No control at that step',
+      worse: 'Worse than control',
+      best: 'Best so far',
+      band: 'Tie band ±0.00192',
+      title: 'Legend',
       night: 'Shaded bands mark 00:00–08:00 UTC+8',
     },
     hint: 'Drag to pan, Ctrl + wheel or pinch to zoom, click any milestone, bar, or dot to inspect it.',
@@ -477,7 +485,12 @@
   const zoomBox = h('div', { class: 'tl-zoom' });
   const svgHost = h('div', { class: 'tl-plot' });
   const legend = h('div', { class: 'tl-legend' });
-  const figure = h('section', { class: 'tl-card' }, [h('div', { class: 'tl-controls' }, [chips, zoomBox]), svgHost, legend]);
+  const legendBox = h('details', { class: 'tl-legend-box' }, [h('summary', { text: S.legend.title }), legend]);
+  const hintEl = h('p', { class: 'tl-hint', text: `${S.legend.night}${ZH ? '。' : '. '}${S.hint}` });
+  const figure = h('section', { class: 'tl-card' }, [h('div', { class: 'tl-controls' }, [chips, zoomBox]), svgHost, legendBox, hintEl]);
+  const legendWide = window.matchMedia('(min-width: 761px)');
+  legendBox.open = legendWide.matches;
+  legendWide.addEventListener('change', (e) => { if (e.matches) legendBox.open = true; });
 
   const listBox = h('div', { class: 'steps' });
   const detail = h('div', { class: 'detail', tabindex: '-1' });
@@ -638,7 +651,7 @@
     const fsAxis = wide ? 12 : 11;
     const fsLane = wide ? 12 : 11;
     const fsNote = wide ? 11.5 : 10.5;
-    const gut = wide ? 172 : 0;
+    const gut = wide ? 150 : 0;
     const labelRow = wide ? 0 : 18;
     const left = gut + (wide ? 10 : 6), right = W - 12, width = right - left;
     const PITCH = wide ? 17 : 15;
@@ -660,6 +673,8 @@
     }
     const H = y + 4;
     TL.geo = { left, right, width, W, H, lane, wide, PITCH };
+    figure.classList.toggle('is-wide', wide);
+    figure.style.setProperty('--tl-left', `${left}px`);
 
     const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': S.ariaTimeline, class: 'tl-svg' });
     const C = {
@@ -668,6 +683,8 @@
       ink: css('--text-primary'), ink2: css('--text-secondary'), muted: css('--text-muted'), grid: css('--grid'), axis: css('--axis'),
       wash: css('--wash'), surface: css('--surface'), mark: css('--neutral-mark'),
     };
+    // Labels drawn over lines carry a halo in the card colour, so a line never strikes through a number.
+    const halo = { stroke: C.surface, 'stroke-width': 3.2, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
     const defs = s('defs', {}, svg);
     const clip = s('clipPath', { id: 'tl-clip' }, defs);
     s('rect', { x: left - 4, y: 0, width: width + 8, height: H }, clip);
@@ -710,11 +727,11 @@
     // Lane labels & horizontal dividers
     for (const [key] of laneSpec) {
       const ln = lane[key];
-      const hasTicks = key === 'spend' || key === 'dev';
-      const labelX = hasTicks ? gut - 58 : gut - 6;
-      const labelY = hasTicks ? ln.y + ln.h / 2 + 4 : ln.y + Math.min(ln.h, 30) / 2 + 4;
+      // One column of row titles at the card's left edge, each on the first line of its lane; the tick values of
+      // the two charts stay right-aligned against the plot.
+      const labelY = key === 'milestones' ? ln.y + ln.h / 2 + 4 : ln.y + 12;
       const lab = s('text', wide
-        ? { x: labelX, y: labelY, 'text-anchor': 'end', 'font-size': fsLane, 'font-weight': 600, fill: C.ink2 }
+        ? { x: 2, y: labelY, 'font-size': fsLane, 'font-weight': 650, fill: C.ink2 }
         : { x: left, y: ln.y - 5, 'font-size': fsLane, 'font-weight': 650, fill: C.muted }, svg);
       lab.textContent = S.lanes[key];
       if (wide) s('line', { x1: left - 4, x2: right + 4, y1: ln.y + ln.h + 7, y2: ln.y + ln.h + 7, stroke: C.grid, 'stroke-width': 1 }, svg);
@@ -822,7 +839,7 @@
           const box = { x0: anchor === 'end' ? lx - estW : lx, x1: anchor === 'end' ? lx : lx + estW, y0: cy - 6, y1: cy + 6 };
           if (!overlapsAny(box, placedRunLabels)) {
             placedRunLabels.push(box);
-            const lab = s('text', { x: lx, y: cy + 4, 'font-size': fsNote, 'text-anchor': anchor, fill: role === 'final' ? C.ink : C.muted, 'font-weight': role === 'final' ? 600 : 400 }, grp);
+            const lab = s('text', { ...halo, x: lx, y: cy + 4, 'font-size': fsNote, 'text-anchor': anchor, fill: role === 'final' ? C.ink : C.muted, 'font-weight': role === 'final' ? 600 : 400 }, grp);
             lab.textContent = tag;
           }
         }
@@ -862,7 +879,7 @@
         s('circle', { cx: ex, cy: ey, r: 3.5, fill: C.spend, stroke: C.surface, 'stroke-width': 1.4 }, g);
         const endTxt = `${CUR.meta.budgetPct.toFixed(1)}%`;
         const lx = Math.min(right - 4, ex - 8);
-        const lab = s('text', { x: lx, y: Math.max(sl.y + 13, ey - 7), 'font-size': fsAxis, 'font-weight': 700, 'text-anchor': 'end', fill: C.ink }, g);
+        const lab = s('text', { ...halo, x: lx, y: Math.max(sl.y + 11, ey - 11), 'font-size': fsAxis, 'font-weight': 700, 'text-anchor': 'end', fill: C.ink }, g);
         lab.textContent = endTxt;
       }
     }
@@ -967,7 +984,7 @@
         const box = { x0: anchor === 'end' ? lx - estW : anchor === 'start' ? lx : lx - estW / 2, x1: anchor === 'end' ? lx : anchor === 'start' ? lx + estW : lx + estW / 2, y0: ly - 10, y1: ly + 2 };
         if (!overlapsAny(box, placedDevLabels)) {
           placedDevLabels.push(box);
-          const lab = s('text', { x: lx, y: ly, 'font-size': fsNote, 'font-weight': role === 'final' ? 700 : 600, 'text-anchor': anchor, fill: clippedHigh ? C.bad : C.ink }, grp);
+          const lab = s('text', { ...halo, x: lx, y: ly, 'font-size': fsNote, 'font-weight': role === 'final' ? 700 : 600, 'text-anchor': anchor, fill: clippedHigh ? C.bad : C.ink }, grp);
           lab.textContent = txt;
         }
       }
@@ -991,7 +1008,7 @@
         const box = { x0: lx - estW, x1: lx, y0: py - 10, y1: py + 4 };
         if (lx - estW >= left + 2 && !overlapsAny(box, placedDevLabels)) {
           placedDevLabels.push(box);
-          const lab = s('text', { x: lx, y: py + 4, 'font-size': fsNote, 'font-weight': 650, 'text-anchor': 'end', fill: C.ink }, grp);
+          const lab = s('text', { ...halo, x: lx, y: py + 4, 'font-size': fsNote, 'font-weight': 650, 'text-anchor': 'end', fill: C.ink }, grp);
           lab.textContent = txt;
         }
       }
@@ -1198,7 +1215,8 @@
       human: css('--c-human'), wake: css('--c-wake'), ref: css('--c-ref'), cand: css('--c-cand'), final: css('--c-final'),
       web: css('--c-web'), spend: css('--c-spend'), bad: css('--c-bad'), axis: css('--axis'), surface: css('--surface'), mark: css('--neutral-mark'),
     };
-    const group = (title, items) => h('div', { class: 'legend-group' }, [h('span', { class: 'legend-title', text: title })].concat(items));
+    const group = (title, items) => h('div', { class: 'legend-group' }, [h('span', { class: 'legend-title', text: title }), h('div', { class: 'legend-items' }, items)]);
+    C.wash = css('--wash'); C.bad = css('--c-bad');
     legend.replaceChildren(
       group(S.lanes.milestones, [
         legendItem((g) => milestoneGlyph(g, 'brief', 13, 8, C), S.legend.brief),
@@ -1218,9 +1236,11 @@
       ]),
       group(S.lanes.dev, [
         legendItem((g) => { s('line', { x1: 2, x2: 24, y1: 5, y2: 5, stroke: C.axis, 'stroke-width': 1.2, 'stroke-dasharray': '3 2' }, g); s('circle', { cx: 14, cy: 11, r: 3.8, fill: C.cand, stroke: C.surface, 'stroke-width': 1.2 }, g); }, S.legend.devLine),
+        legendItem((g) => s('circle', { cx: 13, cy: 8, r: 3.8, fill: C.bad, stroke: C.surface, 'stroke-width': 1.2 }, g), S.legend.worse),
+        legendItem((g) => s('line', { x1: 2, x2: 24, y1: 8, y2: 8, stroke: C.cand, 'stroke-width': 1.6, 'stroke-dasharray': '4 3' }, g), S.legend.best),
+        CUR.meta.commonStep >= 1000 ? legendItem((g) => { s('rect', { x: 2, y: 3, width: 22, height: 10, fill: C.wash, stroke: C.axis, 'stroke-width': 0.6 }, g); s('line', { x1: 2, x2: 24, y1: 8, y2: 8, stroke: C.axis, 'stroke-width': 1.1, 'stroke-dasharray': '3 2' }, g); }, S.legend.band) : null,
         legendItem((g) => s('path', { d: 'M13,3L18,8L13,13L8,8Z', fill: C.final, stroke: C.surface, 'stroke-width': 1.2 }, g), S.legend.noCtrl),
       ]),
-      h('p', { class: 'legend-hint', text: `${S.legend.night}${ZH ? '。' : '. '}${S.hint}` }),
     );
   }
 

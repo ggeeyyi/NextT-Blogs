@@ -594,3 +594,44 @@ html[lang="en"] .arch-col-label { text-transform: uppercase; }
   .arch-hint { display: none; }
   .arch-inspector { break-inside: avoid; box-shadow: none; }
 }
+
+/* Key numbers under the abstract: one strip of four, a large figure and one line of what it is. */
+.keyfacts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 22px; margin: 1.1rem 0 0.75rem; padding-top: 1rem; border-top: 1px solid var(--frost-line); }
+.keyfacts > div { min-width: 0; }
+.keyfacts dt { color: var(--ink-strong); font-size: 27px; line-height: 1.15; font-weight: 650; letter-spacing: -0.6px; font-variant-numeric: tabular-nums; }
+.keyfacts dd { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+/* Terms box: the vocabulary the post leans on, defined once before section 1. */
+.terms { margin-block: 0 1rem; padding: 1.15rem 1.5rem 1.05rem; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--card-shadow); }
+.terms-title { margin-bottom: 0.7rem; color: var(--purple); font-size: 12px; font-weight: 600; letter-spacing: 1.6px; text-transform: uppercase; }
+.terms dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem 2rem; margin: 0; }
+.terms dl > div { min-width: 0; }
+.terms dt { color: var(--ink-strong); font-size: 0.9rem; line-height: 1.5; font-weight: 650; }
+.terms dd { margin: 1px 0 0; color: var(--muted); font-size: 0.86rem; line-height: 1.6; }
+.terms dd em { color: var(--ink-soft); }
+html[lang^="zh"] .terms dd em { font-style: normal; font-weight: 600; }
+.theme-switching .terms { transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease; }
+
+/* A short list inside a table cell (the roadmap table): one item per line instead of a run of semicolons. */
+.cell-list { margin: 0; padding-left: 1.05rem; }
+.cell-list li { margin-block: 0.14rem; }
+.cell-list li::marker { color: var(--mark-line); }
+
+@media (max-width: 760px) {
+  .keyfacts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin-bottom: 0.9rem; }
+  .keyfacts dt { font-size: 24px; }
+  .terms { padding: 1rem 1.1rem 0.95rem; }
+  .terms dl { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+  .cell-list { padding-left: 0.95rem; }
+  /* The roadmap table on a phone: the priority tag gets its own line, and the two lists share the width below it. */
+  #tab-v3-roadmap table, #tab-v3-roadmap thead, #tab-v3-roadmap tbody { display: block; }
+  #tab-v3-roadmap tr { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); border-bottom: 1px solid var(--hair); }
+  #tab-v3-roadmap tbody tr:last-child { border-bottom: 0; }
+  #tab-v3-roadmap th, #tab-v3-roadmap td { border-bottom: 0; }
+  #tab-v3-roadmap th:first-child { display: none; }
+  #tab-v3-roadmap td:first-child { grid-column: 1 / -1; padding-block: 0.65rem 0; }
+  #tab-v3-roadmap th:nth-child(2), #tab-v3-roadmap td:nth-child(2) { padding-left: 0.7rem; }
+}
+@media print {
+  .terms { box-shadow: none; break-inside: avoid; }
+}

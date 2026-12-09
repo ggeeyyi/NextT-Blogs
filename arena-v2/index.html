@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Inside Arena v2: Autonomous Architecture Research, First Results, and What Broke</title>
-  <meta name="description" content="Arena v2 handed Transformer architecture research end to end to autonomous agents through NextT-Gym. Across three L0 sessions, Claude Opus 5.5 found Hydra (#1 on the leaderboard)—and auditing the runs uncovered five structural flaws in the benchmark itself.">
+  <meta name="description" content="Arena v2 let autonomous agents run Transformer architecture research end to end through NextT-Gym. In three sessions with no human intervention, Claude Opus 5.5 found Hydra, now first on the leaderboard, and an audit of the sessions found five problems in the benchmark itself.">
   <meta property="og:type" content="article">
   <meta property="og:title" content="Inside Arena v2: Autonomous Architecture Research, First Results, and What Broke">
-  <meta property="og:description" content="How NextTransformer Arena v2 was built, what three fully autonomous L0 sessions produced, and the five benchmark flaws—from proxy noise to free lookup tables and prior-art blindness—that shape Arena v3.">
+  <meta property="og:description" content="How Arena v2 works, what three fully autonomous sessions produced, and the five problems in the benchmark that Arena v3 sets out to fix.">
   <meta property="og:image" content="https://interactive-active-ai.github.io/NextTransformer/brand/social-preview.jpg">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="alternate" hreflang="zh-CN" href="zh/">
@@ -41,12 +41,12 @@
     <li><a href="#s2"><span>02</span>First Results</a></li>
     <li class="sub"><a href="#s2-1">Three L0 sessions</a></li>
     <li class="sub"><a href="#s2-2">Formal runs</a></li>
-    <li><a href="#s3"><span>03</span>What Broke</a></li>
-    <li class="sub"><a href="#s3-1">Rules &amp; noise</a></li>
-    <li class="sub"><a href="#s3-2">Proxy breakdown</a></li>
-    <li class="sub"><a href="#s3-3">Search collapse</a></li>
+    <li><a href="#s3"><span>03</span>Five Problems</a></li>
+    <li class="sub"><a href="#s3-1">Rules and metric</a></li>
+    <li class="sub"><a href="#s3-2">Short-run signal</a></li>
+    <li class="sub"><a href="#s3-3">One trunk for all</a></li>
     <li class="sub"><a href="#s3-4">Prior-art check</a></li>
-    <li class="sub"><a href="#s3-5">Freedom &amp; loopholes</a></li>
+    <li class="sub"><a href="#s3-5">Cost ledger</a></li>
     <li><a href="#s4"><span>04</span>Toward Arena v3</a></li>
   </ol>
 </nav>
@@ -56,12 +56,20 @@
   <header class="post-head">
     <p class="eyebrow">NextTransformer Blog / Arena v2</p>
     <h1>Inside Arena v2<span class="sr">: </span><em>Autonomous Architecture Research, First Results, and What Broke</em></h1>
-    <p class="post-meta"><span>Yi Ge</span><span>December 2026</span><span>About 8 min read</span><a class="trace-button meta-trace" href="trace/"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M2.5 4h5.5M5.5 8h6.5M9.5 12h4"/></svg><span>Research trace</span></a></p>
+    <p class="post-meta"><span>Yi Ge</span><span>December 2026</span><span>About 12 min read</span><a class="trace-button meta-trace" href="trace/"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M2.5 4h5.5M5.5 8h6.5M9.5 12h4"/></svg><span>Research trace</span></a></p>
   </header>
 
   <div class="abstract">
     <div class="abstract-label">Abstract</div>
-    <p>In <a href="../attnres-canon/">Arena v1</a>, an AI agent discovered a leaderboard-leading Transformer (AttnRes-Canon) while humans still approved stages and ported code. <strong>Arena v2 removes human research intervention completely (L0):</strong> agents run in an isolated container through <strong>NextT-Gym</strong> on a fixed 1.96×10²⁰ FLOPs allowance while formal validation and CORE-22 remain sealed. Across three L0 sessions, every submission underwent fresh 49.152B-token formal training, and Claude Opus 5.5's <strong>Hydra</strong> took #1 overall (<strong>37.04 CORE</strong>, <strong>0.6577 validation BPB</strong> across 48 ranked runs). Auditing the sessions exposed five structural flaws in Arena v2 itself: conflicting metrics and single-seed noise, noisy short-prefix proxies, 100% search collapse onto the existing SOTA plus “free” lookup tables, unverified prior-art overlap (solved with a Gym-side static checker), and ledger friction alongside an unbilled control-flow loophole.</p>
+    <p>In <a href="../attnres-canon/">Arena v1</a>, an AI agent found AttnRes-Canon, a Transformer that led the leaderboard, but people still approved each stage and ported the code. <strong>Arena v2 takes people out of the research loop (autonomy level L0).</strong> The agent works in an isolated container and reaches experiments only through <strong>NextT-Gym</strong>, which charges every run to a fixed budget of 1.96×10²⁰ FLOPs and keeps the formal validation split and CORE-22 sealed.</p>
+    <p>We ran three L0 sessions and trained each submission from scratch for the full 49.152B tokens. <strong>Hydra</strong>, found by Claude Opus 5.5, is now first on the main leaderboard.</p>
+    <p>Auditing the sessions also showed five problems in Arena v2 itself. The rules and the metric disagree. Short runs are too noisy to separate close candidates. Every candidate was built on the same leading architecture, and most added lookup tables that cost almost nothing. Agents did not report what they built on, so the Gym now checks it. And the cost ledger has needless friction as well as loopholes. This post covers the design, the results and the five problems, and ends with what changes in Arena v3.</p>
+    <dl class="keyfacts">
+      <div><dt>3</dt><dd>sessions with no human intervention</dd></div>
+      <div><dt>37.04</dt><dd>CORE-22 for Hydra, first of 48 ranked runs</dd></div>
+      <div><dt>0.6577</dt><dd>validation BPB for Hydra, lowest of 50 formal runs</dd></div>
+      <div><dt>5</dt><dd>problems found in the benchmark</dd></div>
+    </dl>
   </div>
 
   <nav class="toc" aria-label="In this post">
@@ -70,53 +78,69 @@
       <li><a href="#s1">Arena v2 Design: From Human-Gated Stages to an Autonomous Gym</a></li>
       <li><a href="#s2">First Autonomous Sessions and Formal Results</a></li>
       <li class="sub"><a href="#s2-1">2.1 Three Autonomous L0 Sessions</a></li>
-      <li class="sub"><a href="#s2-2">2.2 Full 49.152B-Token Formal Training</a></li>
+      <li class="sub"><a href="#s2-2">2.2 Formal Training for the Full 49.152B Tokens</a></li>
       <li><a href="#s3">Five Problems Exposed by Arena v2</a></li>
-      <li class="sub"><a href="#s3-1">3.1 Metric &amp; Rule Gaps: BPB vs CORE and Single-Seed Noise</a></li>
-      <li class="sub"><a href="#s3-2">3.2 Proxy Breakdown and the 4K EMA-Trend Breakthrough</a></li>
-      <li class="sub"><a href="#s3-3">3.3 Search Collapse: 223/223 on SOTA and Free Lookup Tables</a></li>
-      <li class="sub"><a href="#s3-4">3.4 Prior-Art Blindness and Gym-Side Static Verification</a></li>
-      <li class="sub"><a href="#s3-5">3.5 Freedom vs. Friction — and Two Accounting Loopholes</a></li>
+      <li class="sub"><a href="#s3-1">3.1 The Leaderboard Ranks on CORE, the Agents See Only BPB</a></li>
+      <li class="sub"><a href="#s3-2">3.2 Short Runs Cannot Separate Close Candidates</a></li>
+      <li class="sub"><a href="#s3-3">3.3 All 223 Candidates Were Built on the Same Trunk</a></li>
+      <li class="sub"><a href="#s3-4">3.4 Agents Did Not Report Prior Art, So the Gym Checks It</a></li>
+      <li class="sub"><a href="#s3-5">3.5 The Cost Ledger: Friction and Two Loopholes</a></li>
       <li><a href="#s4">Summary and Outlook: What Changes for Arena v3</a></li>
     </ol>
   </nav>
+
+  <aside class="terms" aria-labelledby="terms-title">
+    <div class="terms-title" id="terms-title">Terms used in this post</div>
+    <dl>
+      <div><dt>L0</dt><dd>Full autonomy. People start the task and provide compute, then do not intervene until the agent submits. Arena v1 ran at L1–L2: people approved each stage and ported the code.</dd></div>
+      <div><dt>NextT-Gym</dt><dd>The service between the agent and the cluster. It runs the experiments, charges them to the budget and keeps the formal data out of the agent's reach.</dd></div>
+      <div><dt>BPB</dt><dd>Bits per byte; lower is better. <em>Dev BPB</em> is measured on the dev split, which the agent can see. <em>Validation BPB</em> is measured on the sealed validation split.</dd></div>
+      <div><dt>Formal run</dt><dd>Training a submission from scratch for 49.152B tokens with seed 42. Only a formal run reports validation BPB and CORE-22.</dd></div>
+      <div><dt>CORE-22</dt><dd>The score over the 22 CORE tasks; higher is better. The leaderboard ranks on it.</dd></div>
+      <div><dt>Update</dt><dd>One optimizer step. A formal run has 46,875 of them.</dd></div>
+      <div><dt><code>complete</code>, <code>arena-only</code></dt><dd>The two statuses of a formal run. A <code>complete</code> entry ranks on the main leaderboard. An <code>arena-only</code> entry is published but not ranked.</dd></div>
+      <div><dt>Control</dt><dd>A re-run of the starting model, here AttnRes-Canon, inside a session. Candidates are compared with it.</dd></div>
+    </dl>
+  </aside>
 
   <!-- 1 -->
   <section id="s1">
     <p class="eyebrow">01 / Design</p>
     <h2>Arena v2 Design: From Human-Gated Stages to an Autonomous Gym</h2>
 
-    <p>Arena v1 proved an agent could find AttnRes-Canon, but people still approved plans, watched compute and ported the winner. Arena v2 asks: <strong>what happens when we seal formal evaluation, hand an agent a fixed FLOPs wallet and native plugin hooks, and step completely out of the room?</strong></p>
+    <p>Arena v1 showed that an agent could find AttnRes-Canon, but people still approved its plans, watched the compute and ported the winner. Arena v2 asks what happens when nobody does any of that: <strong>the formal evaluation is sealed, the agent gets a fixed FLOPs budget and a plugin interface, and no person intervenes until it submits.</strong> Four design choices make this possible.</p>
 
     <div class="cards">
-      <div><span>01</span><p class="card-title">Isolated container, host Gym</p><p>Agents run with shell and web access, but no repo, GPU or data paths; every experiment crosses a metered Gym API.</p></div>
-      <div><span>02</span><p class="card-title">1.96×10²⁰ FLOPs ledger</p><p>One server-enforced wallet covers all training, dev evals and failures (~39.7K updates, under one formal run); static cost audits are free.</p></div>
-      <div><span>03</span><p class="card-title">Sealed formal boundary</p><p>Sandboxed workers read only Train and Dev splits; Validation and CORE-22 stay sealed until fresh formal training from scratch.</p></div>
-      <div><span>04</span><p class="card-title">Native plugins &amp; <code>arena-only</code></p><p>Candidates upload as native Python plugins (no DSL). Multi-entry runs can publish every audited model while ranking one on the main board.</p></div>
+      <div><span>01</span><p class="card-title">Isolated container, Gym on the host</p><p>The agent has a shell and web access, but no repository, GPU or data path. Every experiment goes through the metered Gym API.</p></div>
+      <div><span>02</span><p class="card-title">One budget of 1.96×10²⁰ FLOPs</p><p>The server charges all training, dev evaluation and failed jobs to one budget of about 39.7K updates, less than one formal run. Static cost checks are free.</p></div>
+      <div><span>03</span><p class="card-title">Sealed formal data</p><p>Sandboxed workers read only the training and dev splits. The validation split and CORE-22 stay sealed until the submission is trained from scratch.</p></div>
+      <div><span>04</span><p class="card-title">Native plugins and <code>arena-only</code></p><p>A candidate is a plain Python plugin, with no DSL in between. An entrant with several formal runs can publish all of them and rank one on the main board.</p></div>
     </div>
 
     <figure class="wide" id="fig-gym-arch">
       <div class="fig-body" data-figure="gym-arch"></div>
-      <figcaption><strong>Figure 1.</strong> NextT-Gym architecture and sealed evaluation boundary. Click any node to inspect what it can and cannot access.</figcaption>
+      <figcaption><strong>Figure 1.</strong> The parts of NextT-Gym and the boundary around formal evaluation. Click a node to see what it can and cannot reach.</figcaption>
     </figure>
 
-    <p>Inside that sealed boundary (Figure 1), each autonomous session runs an open-ended five-stage loop (Figure 2). Reading published baselines and running static FLOPs admission checks (±1%) are free, while every training or dev evaluation deducts from the shared 1.96×10²⁰ FLOPs wallet—roughly 39.7K full-scale updates, less than one 46,875-update formal run. That scale forces agents to choose their own screening horizons, controls and stopping rules inside the early constant-LR prefix before calling <code>finalize</code> to hand an admitted candidate off to fresh formal training (Table 1).</p>
+    <p>Inside that boundary (Figure 1), a session is an open loop of five stages (Figure 2). Two things are free: reading the published baselines, and the static check that a candidate's FLOPs stay within the ±1% admission limit. Every training run and every dev evaluation is charged to the budget of 1.96×10²⁰ FLOPs.</p>
+
+    <p>That budget buys about 39.7K full-size updates, less than one formal run of 46,875 updates, so an agent cannot train anything to the end. It has to decide for itself how long to train each candidate, which controls to run and when to stop, all within the early part of the schedule where the learning rate is constant. It then calls <code>finalize</code>, which hands one admitted candidate to a formal run from scratch. Table 1 lists what changed from Arena v1.</p>
 
     <figure class="wide" id="fig-session-loop">
       <div class="fig-body" data-figure="session-loop"></div>
-      <figcaption><strong>Figure 2.</strong> The autonomous L0 research lifecycle and compute budget to scale: free static checks surround a metered screening loop—the total wallet buys less than one formal run, and actual screening runs sit entirely inside the constant-LR prefix.</figcaption>
+      <figcaption><strong>Figure 2.</strong> The five stages of an L0 session (top) and the budget drawn to scale (bottom). The whole budget is shorter than one formal run, and the screening runs the agents launched all sit in the part of the schedule where the learning rate is constant.</figcaption>
     </figure>
 
     <figure class="tbl wide" id="tab-v1-v2">
-      <figcaption><strong>Table 1.</strong> Key shifts from Arena v1 to Arena v2.</figcaption>
+      <figcaption><strong>Table 1.</strong> What changed from Arena v1 to Arena v2.</figcaption>
       <div class="table-wrap">
       <table>
-        <thead><tr><th scope="col">Dimension</th><th scope="col">Arena v1</th><th scope="col">Arena v2</th></tr></thead>
+        <thead><tr><th scope="col">&nbsp;</th><th scope="col">Arena v1</th><th scope="col">Arena v2</th></tr></thead>
         <tbody>
-          <tr><td>Human role</td><td>L1–L2 approvals &amp; porting</td><td><strong>L0</strong> zero intervention</td></tr>
-          <tr><td>Environment</td><td>Direct repo · GPU hours</td><td>Isolated Gym · <strong>1.96×10²⁰ FLOPs</strong></td></tr>
-          <tr><td>Workflow</td><td>Fixed 3-round plan</td><td>Open agent-chosen search</td></tr>
-          <tr><td>Data &amp; board</td><td>Trust splits · <code>complete</code></td><td>Hard seal · adds <code>arena-only</code></td></tr>
+          <tr><td>People</td><td>Approve each stage and port the code (L1–L2)</td><td><strong>L0</strong>: no intervention until submission</td></tr>
+          <tr><td>Environment and budget</td><td>Direct access to the repository; GPU hours</td><td>Isolated Gym; <strong>1.96×10²⁰ FLOPs</strong></td></tr>
+          <tr><td>Search plan</td><td>A fixed plan of three rounds</td><td>The agent chooses where to start and how long to train</td></tr>
+          <tr><td>Data and leaderboard</td><td>Splits kept apart by agreement; <code>complete</code> entries only</td><td>Splits sealed by the system; adds <code>arena-only</code></td></tr>
         </tbody>
       </table>
       </div>
@@ -130,24 +154,24 @@
 
     <h3 id="s2-1"><span class="no">2.1</span>Three Autonomous L0 Sessions</h3>
 
-    <p>Three fully autonomous (L0) sessions ran in NextT-Gym under the same 1.96×10²⁰ FLOPs allowance across two model families, with zero human intervention before <code>finalize</code> (Figure 3, Table 2).</p>
+    <p>Three sessions ran in NextT-Gym at autonomy level L0. Each had the same budget of 1.96×10²⁰ FLOPs, the agents came from two model families, and no person intervened before <code>finalize</code> (Figure 3, Table 2).</p>
 
     <figure class="wide" id="fig-sessions">
       <div class="fig-body" data-figure="sessions-overview"></div>
-      <figcaption><strong>Figure 3.</strong> The three autonomous L0 sessions: budget spent, screening horizon, and formal outcome.</figcaption>
+      <figcaption><strong>Figure 3.</strong> The three L0 sessions: share of the budget spent, longest screening run and formal result.</figcaption>
     </figure>
 
     <figure class="tbl wide" id="tab-sessions">
-      <figcaption><strong>Table 2.</strong> Summary of the three Arena v2 L0 sessions.</figcaption>
+      <figcaption><strong>Table 2.</strong> The three Arena v2 L0 sessions.</figcaption>
       <div class="table-wrap">
       <table class="tbl-compact">
         <thead>
           <tr>
             <th scope="col">Agent</th>
-            <th scope="col" class="num nw">Budget</th>
+            <th scope="col" class="num nw">Budget used</th>
             <th scope="col" class="num nw">Trained / reg.</th>
-            <th scope="col" class="num nw">Max upd.</th>
-            <th scope="col">Design</th>
+            <th scope="col" class="num nw">Longest run</th>
+            <th scope="col">Submission</th>
             <th scope="col" class="num nw">Params</th>
             <th scope="col">Status</th>
           </tr>
@@ -183,23 +207,23 @@
         </tbody>
       </table>
       </div>
-      <p class="tbl-note">Single runs (n = 1) across different harnesses; diagnostic, not an LLM ranking.</p>
+      <p class="tbl-note">Trained / reg.: candidates trained out of candidates registered. Longest run is in updates. Each agent ran once (n = 1) and the harnesses differ, so the table describes these sessions and does not rank the models.</p>
     </figure>
 
     <ul>
-      <li><strong>Hydra (Opus 5.5):</strong> screened to 2,000 updates and promoted two finalists to 6,000. It pairs a deeper, narrower 27-layer AttnRes-Canon trunk with hashed bigram + trigram memory exposed as <strong>an extra depth source in Full AttnRes</strong>—letting each sublayer attend selectively to memory instead of adding it blindly to token embeddings.</li>
-      <li><strong>N-gram AttnRes-Canon (Fable 5.2):</strong> added hashed bigram lookup directly to token embeddings and moved Canon convolutions onto depth sources, beating its AttnRes-Canon control by <strong>−0.0070 dev BPB at 2,048 updates</strong>.</li>
-      <li><strong>Gated AttnRes-Canon (GPT-6 Astra):</strong> added headwise sigmoid attention gating, saw a dramatic <strong>−0.0283 dev BPB</strong> early jump at update 128, and finalized immediately.</li>
+      <li><strong>Hydra (Opus 5.5).</strong> Opus screened candidates at 2,000 updates and took two finalists to 6,000. Hydra is a deeper, narrower AttnRes-Canon trunk of 27 layers with a hashed bigram and trigram memory. The memory enters as <strong>one more depth source for Full AttnRes</strong>, so each sublayer chooses how much of it to read. The usual design adds the memory to the token embeddings, the same for every layer.</li>
+      <li><strong>N-gram AttnRes-Canon (Fable 5.2).</strong> Fable added a hashed bigram lookup directly to the token embeddings and moved the Canon convolutions onto the depth sources. At 2,048 updates the candidate was <strong>0.0070 dev BPB below</strong> its AttnRes-Canon control.</li>
+      <li><strong>Gated AttnRes-Canon (GPT-6 Astra).</strong> Astra added a sigmoid gate to each attention head. At update 128 the candidate was <strong>0.0283 dev BPB below</strong> the control, and Astra finalized at once.</li>
     </ul>
 
-    <p>The interactive <a href="trace/">research trace</a> replays all three autonomous L0 sessions on one time axis—every candidate, hypothesis, budgeted run and dev BPB delta from launch to <code>finalize</code>.</p>
+    <p>The <a href="trace/">research trace</a> puts all three sessions on one time axis, with every candidate, hypothesis, charged run and change in dev BPB from launch to <code>finalize</code>.</p>
 
-    <h3 id="s2-2"><span class="no">2.2</span>Full 49.152B-Token Formal Training</h3>
+    <h3 id="s2-2"><span class="no">2.2</span>Formal Training for the Full 49.152B Tokens</h3>
 
-    <p>All three submissions trained unchanged from scratch for 49.152B tokens (46,875 updates, seed 42). Table 3 and Figures 4–5 compare them against key baselines and top leaderboard runs.</p>
+    <p>Each of the three submissions was then trained from scratch, unchanged, for 49.152B tokens (46,875 updates, seed 42). Table 3 and Figures 4–5 compare them with the main baselines and the top of the leaderboard.</p>
 
     <figure class="tbl wide" id="tab-formal">
-      <figcaption><strong>Table 3.</strong> Formal 49.152B-token results of the three Arena v2 entries alongside key baselines and top models.</figcaption>
+      <figcaption><strong>Table 3.</strong> Formal results over 49.152B tokens: the three Arena v2 entries, the main baselines and the top of the leaderboard.</figcaption>
       <div class="table-wrap">
       <table class="tbl-compact">
         <thead>
@@ -298,23 +322,23 @@
         </tbody>
       </table>
       </div>
-      <p class="tbl-note">Periodic Val BPB at 46,875 updates; Δ vs Dense (unrounded). Full-shard <code>finalBpb</code> tracks ~0.0027 lower.</p>
+      <p class="tbl-note">Val BPB is the periodic reading at update 46,875. Both Δ columns are relative to Dense Baseline and were computed before rounding. CORE @ 40K is CORE-22 at update 40,000. <code>finalBpb</code>, measured on the full validation shard, runs about 0.0027 lower than Val BPB.</p>
     </figure>
 
     <figure class="wide" id="fig-scatter">
       <div class="fig-body" data-figure="formal-scatter"></div>
-      <figcaption><strong>Figure 4.</strong> All 50 finished formal runs (48 main + 2 arena-only): validation BPB versus CORE-22.</figcaption>
+      <figcaption><strong>Figure 4.</strong> All 50 finished formal runs (48 on the main board, 2 arena-only): validation BPB against CORE-22. Panel (b) enlarges the corner where the leading runs sit.</figcaption>
     </figure>
 
     <ol>
-      <li><strong>Hydra took #1 on both axes from a fully autonomous L0 session:</strong> +1.05 CORE over AttnRes-Canon (+0.29 over MSAR) and −0.0028 BPB below AttnRes-Canon, holding its entire BPB lead through annealing.</li>
-      <li><strong>N-gram AttnRes-Canon proved lower BPB can hurt CORE:</strong> #2 in BPB across all 50 runs (−0.0025 vs AttnRes-Canon), yet <strong>0.48 CORE below its own baseline</strong>—direct embedding lookup boosted local prediction without lifting reasoning, and ~two-thirds of its 2K lead vanished during LR decay.</li>
-      <li><strong>Gated AttnRes-Canon repeated the early-gate mirage and exposed CORE noise:</strong> its −0.0283 lead at 128 updates vanished completely by 46,875, yet it briefly spiked to <strong>35.06 CORE at 40K</strong> (ahead of Hydra's 34.77) before finishing 1.12 points behind.</li>
+      <li><strong>Hydra is first on both measures, from a session nobody steered.</strong> It scores 1.05 CORE above AttnRes-Canon and 0.29 above MSAR, and its validation BPB is 0.0028 lower than AttnRes-Canon's. It kept all of that BPB lead through the learning-rate decay.</li>
+      <li><strong>N-gram AttnRes-Canon shows that lower BPB can come with lower CORE.</strong> Its BPB is second best of all 50 runs, 0.0025 below AttnRes-Canon, yet its CORE is <strong>0.48 below AttnRes-Canon</strong>, the model it was built on. Adding the lookup directly to the embeddings helped local prediction and did not carry over to CORE. Its lead in BPB also shrank during training, from 0.0058 at update 2,000 to 0.0025 at the end.</li>
+      <li><strong>Gated AttnRes-Canon lost its early lead, and its CORE curve shows how noisy CORE is.</strong> The lead of 0.0283 at update 128 was gone by update 46,875. On the way, at update 40,000, it scored <strong>35.06 CORE</strong>, above Hydra's 34.77 at the same checkpoint, and it finished 1.12 below Hydra.</li>
     </ol>
 
     <figure class="wide" id="fig-trajectories">
       <div class="fig-body" data-figure="formal-trajectories"></div>
-      <figcaption><strong>Figure 5.</strong> Formal trajectories relative to AttnRes-Canon (v1): (a) validation BPB gap through LR decay; (b) CORE-22 across six formal checkpoints.</figcaption>
+      <figcaption><strong>Figure 5.</strong> Formal training relative to AttnRes-Canon (v1). (a) The gap in validation BPB, with its final value at the end of each line. (b) CORE-22 at the six formal checkpoints.</figcaption>
     </figure>
   </section>
 
@@ -323,37 +347,52 @@
     <p class="eyebrow">03 / What Broke</p>
     <h2>Five Problems Exposed by Arena v2</h2>
 
-    <p>Delivering a new #1 unattended confirmed NextT-Gym works end to end—and <strong>watching strong agents optimize hard against it exposed where the benchmark itself bent.</strong> Four follow-up audits (6-session / 223-candidate review, 12-architecture indicator study, 10-session static prior-art backtest, and 106-operator / 19-probe freedom sweep) uncovered five interlocking flaws.</p>
-
-    <h3 id="s3-1"><span class="no">3.1</span>Metric &amp; Rule Gaps: BPB vs CORE and Single-Seed Noise</h3>
-
-    <p><strong>Our own specs conflicted:</strong> task instructions asked for “lower validation BPB <em>or</em> higher CORE-22”, whereas leaderboard rules rank on <strong>CORE only</strong>. Since research exposes only dev BPB, agents optimized BPB—leaving N-gram AttnRes-Canon #2 in BPB while losing on CORE.</p>
+    <p>The sessions delivered a new first place with nobody watching, which confirms that NextT-Gym works end to end. <strong>They also showed where the benchmark itself gives way when capable agents optimize hard against it.</strong> We ran four audits afterwards:</p>
 
     <ul>
-      <li><strong>Uncalibrated single-seed CORE noise:</strong> all 50 runs use seed 42, so CORE's seed variance is unmeasured—yet top-5 gaps (0.07–0.76) match Gated's 40K swing, and MSAR sits ~1.9 CORE points above its BPB trend.</li>
-      <li><strong>Post-hoc <code>arena-only</code> enables test-set best-of-k:</strong> entrants can choose which formal run enters the main leaderboard <em>after</em> seeing CORE scores rather than preregistering upfront.</li>
-      <li><strong>Unversioned CORE prompt change:</strong> switching CORE from 2,048-token left truncation to full prompts without bumping a protocol version weakened cross-run comparability.</li>
+      <li>a review of 6 sessions and their 223 candidates;</li>
+      <li>an indicator study on 12 architectures;</li>
+      <li>a backtest of a static prior-art check on 10 sessions;</li>
+      <li>a sweep of 106 operators and 19 probe architectures.</li>
     </ul>
 
-    <h3 id="s3-2"><span class="no">3.2</span>Proxy Breakdown and the 4K EMA-Trend Breakthrough</h3>
+    <p>Together they point to five problems, and each one makes the others worse.</p>
 
-    <p>Research runs share the formal LR schedule (constant through 16,406 updates), so agents screen at <strong>64–2,048 updates</strong> without annealing. Across 45 formal runs, 2K-to-final BPB gaps have slope <strong>0.32</strong> (R² = 0.46), meaning ~two-thirds of early leads decay away. Worse, adjacent candidates at 1K–2K differed by a median of just <strong>0.0005 dev BPB</strong>—deep inside the 5-seed raw tie band of <strong>0.00192 BPB</strong> (2√2 σ)—while sessions burned 9%–29% of budget re-running AttnRes-Canon controls. Even Hydra's winning 27-layer model tied its 23-layer sibling at 6K (0.77636 vs 0.77634).</p>
+    <h3 id="s3-1"><span class="no">3.1</span>The Leaderboard Ranks on CORE, the Agents See Only BPB</h3>
 
-    <p>Our pre-registered <strong>12-architecture indicator study</strong> (29 close pairs, final BPB gap ≤ 0.005) overturned three assumptions (Figure 6, Table 4):</p>
+    <p><strong>Our own documents disagreed.</strong> The task instructions asked for “lower validation BPB <em>or</em> higher CORE-22”, while the leaderboard ranks on <strong>CORE only</strong>. During research an agent sees nothing but dev BPB, so the agents optimized BPB. That is how N-gram AttnRes-Canon came second on BPB and still lost on CORE. The rules have three more gaps:</p>
+
+    <ul>
+      <li><strong>The seed noise of CORE has not been measured.</strong> All 50 runs use seed 42, so we do not know how much CORE moves from seed to seed. The gaps among the top five entries are 0.07–0.76 CORE, the same size as Gated AttnRes-Canon's swing at 40K, and MSAR sits about 1.9 CORE above what its BPB would predict.</li>
+      <li><strong><code>arena-only</code> can be chosen after the scores are in.</strong> An entrant with several formal runs decides which one enters the main leaderboard after seeing their CORE scores. That is picking the best of k on the test set. The choice should be registered before the runs.</li>
+      <li><strong>A change to CORE went in without a new version.</strong> CORE prompts used to be cut from the left at 2,048 tokens and now run in full. The protocol version stayed the same, so runs from before and after the change are harder to compare.</li>
+    </ul>
+
+    <h3 id="s3-2"><span class="no">3.2</span>Short Runs Cannot Separate Close Candidates</h3>
+
+    <p>Research runs use the formal learning-rate schedule, which stays constant for the first 16,406 updates. The agents screened at <strong>64–2,048 updates</strong>, long before any decay. Three measurements show how weak that signal is:</p>
+
+    <ul>
+      <li><strong>Early leads shrink.</strong> Across 45 formal runs, the gap between two models at 2,000 updates predicts their final gap with a slope of only <strong>0.32</strong> (R² = 0.46). About two-thirds of an early lead goes away.</li>
+      <li><strong>The differences the agents acted on were smaller than seed noise.</strong> Adjacent candidates at 1K–2K updates differed by a median of <strong>0.0005 dev BPB</strong>. Measured with five seeds, two runs closer than <strong>0.00192 BPB</strong> (2√2 σ) cannot be told apart. We call this distance the tie band. Even Hydra's winning 27-layer model was level with its 23-layer sibling at 6,000 updates (0.77636 against 0.77634).</li>
+      <li><strong>Controls were expensive.</strong> The sessions spent 9%–29% of their compute re-running the AttnRes-Canon control.</li>
+    </ul>
+
+    <p>We then ran a pre-registered <strong>indicator study on 12 architectures</strong> to find out which early reading best predicts the final order. Each reading is scored on 29 close pairs, pairs of architectures whose final BPB differs by at most 0.005. Three results went against what we expected (Figure 6, Table 4):</p>
 
     <ol>
-      <li><strong>Sealing CORE loses no early signal:</strong> at 8K updates across 45 runs, validation BPB predicts final CORE better (τ = 0.75) than 8K CORE-22 itself (τ = 0.69) or any subtask (best: HellaSwag, τ = 0.72).</li>
-      <li><strong>WSD cooldown forks <a class="cite" href="#ref-5">[5]</a> and plain EMA failed:</strong> both cut rerun jitter yet <em>lowered</em> 2K close-pair accuracy (EMA 58.6%, forks 58.6%–62.1% vs raw 72.4%) and added zero gain at 4K because architectures respond unevenly to smoothing; compressed 4K schedules fared worst.</li>
-      <li><strong>EMA trajectory trend broke through:</strong> <strong><code>2·ema@4K − ema@2K</code></strong> jumped to <strong>86.2% close-pair accuracy (25/29)</strong>, τ = <strong>0.88</strong>, and <strong>93% <code>cov@90%</code></strong> (outperforming 8K and 16K raw validation BPB), going <strong>25/25</strong> on pairs &gt; 0.001 BPB apart and shrinking N-gram's early mirage 13×.</li>
+      <li><strong>Sealing CORE costs no early signal.</strong> At 8,000 updates, across 45 runs, validation BPB predicts final CORE better (Kendall τ = 0.75) than CORE-22 at 8,000 updates does (τ = 0.69), and better than any single CORE task (the best, HellaSwag, has τ = 0.72).</li>
+      <li><strong>Cooldown forks and weight averaging did not help.</strong> A cooldown fork branches off the run and decays the learning rate over a short stretch, as in warmup-stable-decay schedules <a class="cite" href="#ref-5">[5]</a>. EMA reads an exponential moving average of the weights. Both reduce the jitter between reruns, and both <em>lowered</em> accuracy on close pairs at 2,000 updates (EMA 58.6%, forks 58.6%–62.1%, raw 72.4%) and added nothing at 4,000, because architectures gain unevenly from smoothing. A full schedule compressed into 4,000 updates did worst.</li>
+      <li><strong>The trend of the EMA reading did help.</strong> The reading <strong><code>2·ema@4K − ema@2K</code></strong> extends the line through the EMA readings at 2,000 and 4,000 updates. It orders <strong>86.2% of close pairs correctly (25 of 29)</strong>, reaches τ = <strong>0.88</strong> and a <code>cov@90%</code> of <strong>93%</strong>, better than raw validation BPB at 8,000 or 16,000 updates. It is right on all 25 close pairs that end more than 0.001 BPB apart, and it makes N-gram AttnRes-Canon's early lead 13 times smaller.</li>
     </ol>
 
     <figure class="wide" id="fig-indicator">
       <div class="fig-body" data-figure="indicator-study"></div>
-      <figcaption><strong>Figure 6.</strong> (a) Pre-registered 4K indicator study across 12 architectures and 29 close pairs. (b) Session gaps versus measured 5-seed tie bands.</figcaption>
+      <figcaption><strong>Figure 6.</strong> (a) The six readings at 4,000 updates, scored on the 29 close pairs. (b) The gaps the sessions acted on, against the tie bands measured with five seeds.</figcaption>
     </figure>
 
     <figure class="tbl wide" id="tab-indicators">
-      <figcaption><strong>Table 4.</strong> Pre-registered 4,000-update indicator confirmation (12 architectures, 29 close pairs, 66 total; truth is <code>finalBpb</code>).</figcaption>
+      <figcaption><strong>Table 4.</strong> The pre-registered readings at 4,000 updates (12 architectures; 66 pairs, 29 of them close; the reference order is <code>finalBpb</code>).</figcaption>
       <div class="table-wrap">
       <table class="tbl-compact">
         <thead>
@@ -425,47 +464,47 @@
         </tbody>
       </table>
       </div>
-      <p class="tbl-note">2K 5-seed tie bands (2√2 σ): 0.00192 raw · 0.00123 EMA · 0.00109 EMA trend (95.0% outside band).</p>
+      <p class="tbl-note">Close pairs and All pairs: pairs put in the right order. <code>cov@90%</code>: share of the close pairs a reading can call while staying at least 90% accurate. Rerun SD: spread between reruns with the same seed, in BPB. Tie bands at 2,000 updates from five seeds (2√2 σ): 0.00192 raw, 0.00123 EMA, 0.00109 EMA trend; 95.0% of the pairs outside the EMA-trend band are ordered correctly.</p>
     </figure>
 
-    <h3 id="s3-3"><span class="no">3.3</span>Search Collapse: 223/223 on SOTA and Free Lookup Tables</h3>
+    <h3 id="s3-3"><span class="no">3.3</span>All 223 Candidates Were Built on the Same Trunk</h3>
 
-    <p><strong>Across all 6 audited sessions, 223 of 223 candidates built on the AttnRes-Canon / MSAR trunk</strong>—linear, hybrid, sparse and looped families received 0% of compute regardless of prompt wording. That collapse reflects rational optimization against Arena v2's incentives (Figure 7):</p>
+    <p><strong>In the 6 audited sessions, 223 of 223 candidates were built on the AttnRes-Canon / MSAR trunk.</strong> Linear, hybrid, sparse and looped families received 0% of the compute, whatever the wording of the prompt. The agents were responding sensibly to what Arena v2 rewards (Figure 7):</p>
 
     <ul>
-      <li><strong>SOTA anchoring:</strong> non-residual families start 0.004–0.018 BPB behind AttnRes-Canon, while stacking onto SOTA delivers a safe day-one gain.</li>
-      <li><strong>Free lookup-table attractor:</strong> zero-FLOP <code>index</code>/<code>gather</code> ops let <strong>0.40B–0.44B hashed n-gram parameters</strong> add just <strong>0.0005%–0.0012%</strong> counted FLOPs, whereas Opus's MoE attempt overshot the ±1% cap by <strong>2.05%</strong>. Result: <strong>5 of 6 sessions</strong> (45/50 distinct source trees) converged on hashed n-gram tables <a class="cite" href="#ref-4">[4]</a>.</li>
-      <li><strong>Hidden Gym walls &amp; noise over-tuning:</strong> an undocumented memory heuristic silently capped models near <strong>1.86B parameters</strong> (Opus and Fable parked at 1.78B/1.85B), agents routed tables under <code>value_embeds[...]</code> to get AdamW, and sessions spent <strong>23.8%–63.6%</strong> of compute inside the noise floor—though naive 3-step branch closure would also have cut Hydra's winning 27-layer branch at 6K.</li>
+      <li><strong>Starting from the leader is the safe choice.</strong> Families outside the residual line start 0.004–0.018 BPB behind AttnRes-Canon, while a module stacked on the leader shows a gain on the first day.</li>
+      <li><strong>Lookup tables are almost free.</strong> The <code>index</code> and <code>gather</code> operators cost zero FLOPs in the ledger, so <strong>0.40B–0.44B parameters of hashed n-gram tables</strong> add only <strong>0.0005%–0.0012%</strong> to the counted FLOPs. A mixture of experts (MoE) that Opus tried came out <strong>2.05%</strong> over on FLOPs, past the ±1% limit, and was rejected. In the end <strong>5 of 6 sessions</strong>, and 45 of 50 distinct source trees, converged on hashed n-gram tables <a class="cite" href="#ref-4">[4]</a>.</li>
+      <li><strong>Limits nobody wrote down, and tuning inside the noise.</strong> An undocumented memory heuristic capped models near <strong>1.86B parameters</strong>; Opus and Fable stopped at 1.78B and 1.85B. Agents registered their tables under <code>value_embeds[...]</code> so that AdamW would train them. And the sessions spent <strong>23.8%–63.6%</strong> of their compute on comparisons inside the noise floor. Pruning is not a simple fix, though: a rule that closes a branch after three steps without progress would also have closed Hydra's winning 27-layer branch at 6,000 updates.</li>
     </ul>
 
     <figure class="wide" id="fig-collapse">
       <div class="fig-body" data-figure="search-collapse"></div>
-      <figcaption><strong>Figure 7.</strong> (a) Compute breakdown and noise-floor share across the three L0 sessions. (b) FLOPs-only pricing asymmetry favoring hashed n-gram tables over MoE.</figcaption>
+      <figcaption><strong>Figure 7.</strong> (a) Where each session's compute went, and the share spent on comparisons inside the noise. (b) Counting FLOPs alone favors hashed n-gram tables over MoE; below it, the undocumented cap on parameters.</figcaption>
     </figure>
 
-    <h3 id="s3-4"><span class="no">3.4</span>Prior-Art Blindness and Gym-Side Static Verification</h3>
+    <h3 id="s3-4"><span class="no">3.4</span>Agents Did Not Report Prior Art, So the Gym Checks It</h3>
 
-    <p>Self-reported lineage failed across the board: <strong>Opus 5.5 declared 0 / 81 <code>parent_ids</code></strong>, parallel sessions independently added hashed n-gram memory to AttnRes-Canon, and Hydra, N-gram and Gated retained <strong>46%–62%</strong> of AttnRes-Canon's rename-proof source fingerprints even when rewritten from scratch.</p>
+    <p>Lineage reported by the agents themselves did not work. <strong>Opus 5.5 declared <code>parent_ids</code> for 0 of its 81 candidates.</strong> Sessions running in parallel each added a hashed n-gram memory to AttnRes-Canon without knowing of the others. And although Hydra, N-gram AttnRes-Canon and Gated AttnRes-Canon were rewritten from scratch, they still carry <strong>46%–62%</strong> of AttnRes-Canon's source fingerprints, which survive renaming.</p>
 
-    <p>We built a <strong>Gym-side static <code>prior_art</code> checker</strong> that parses uploaded packages as text (never executing code) across four signals against an index of <strong>50 repository methods</strong>, <strong>6,446 community papers</strong>, and <strong>776 source files from 6 public repos</strong>, combined with <code>read_reference</code> logging (Table 5, Figure 8).</p>
+    <p>So we built a <strong>static <code>prior_art</code> check on the Gym side</strong>. It reads an uploaded package as text and never executes it. It compares four signals with an index of <strong>50 methods in the repository</strong>, <strong>6,446 community papers</strong> and <strong>776 source files from 6 public repositories</strong>, and it uses the log of <code>read_reference</code> calls to tell whether the agent had read the work it overlaps with (Table 5, Figure 8).</p>
 
     <figure class="tbl wide" id="tab-prior-art">
-      <figcaption><strong>Table 5.</strong> Gym-side prior-art verdicts when overlap is flagged. Reuse is never refused; hiding it is.</figcaption>
+      <figcaption><strong>Table 5.</strong> What the Gym concludes when it finds an overlap. Reuse is never refused; hiding it is.</figcaption>
       <div class="table-wrap">
       <table>
         <thead>
           <tr>
             <th scope="col">Verdict</th>
-            <th scope="col">Read ref?</th>
+            <th scope="col">Agent read the reference?</th>
             <th scope="col">Declared?</th>
             <th scope="col">Effect in <code>declare</code> mode</th>
           </tr>
         </thead>
         <tbody>
-          <tr><td><code>declared</code></td><td>Yes / No</td><td>Proposal</td><td><span class="tag tag-win">passes · open reuse</span></td></tr>
-          <tr><td><code>acknowledged</code></td><td>Yes / No</td><td>API</td><td><span class="tag tag-win">passes · noted</span></td></tr>
-          <tr><td><code>undeclared</code></td><td><strong>Yes</strong></td><td>None</td><td><span class="tag tag-warn">blocks finalize</span></td></tr>
-          <tr><td><code>unaware</code></td><td>No</td><td>None</td><td><span class="tag tag-arena">flagged · independent</span></td></tr>
+          <tr><td><code>declared</code></td><td>Either</td><td>In the proposal</td><td><span class="tag tag-win">passes · open reuse</span></td></tr>
+          <tr><td><code>acknowledged</code></td><td>Either</td><td>Through the API</td><td><span class="tag tag-win">passes · noted</span></td></tr>
+          <tr><td><code>undeclared</code></td><td><strong>Yes</strong></td><td>No</td><td><span class="tag tag-warn">blocks finalize</span></td></tr>
+          <tr><td><code>unaware</code></td><td>No</td><td>No</td><td><span class="tag tag-arena">flagged · independent</span></td></tr>
         </tbody>
       </table>
       </div>
@@ -473,27 +512,27 @@
 
     <figure class="wide" id="fig-prior-art">
       <div class="fig-body" data-figure="prior-art-flow"></div>
-      <figcaption><strong>Figure 8.</strong> (a) Four static signals and verdicts. (b) 10-session backtest (261 packages, 50 source trees).</figcaption>
+      <figcaption><strong>Figure 8.</strong> (a) Four static signals are matched against the index and lead to one of four verdicts. (b) Backtest on 10 sessions (261 packages, 50 source trees).</figcaption>
     </figure>
 
     <ul>
-      <li><strong>10-session backtest:</strong> Gym computed true parents for <strong>244 / 261</strong> packages (reconstructing <strong>80 / 81</strong> for Opus 5.5), flagged hashed n-gram lookup in <strong>45 / 50</strong> source trees, found <strong>0</strong> external repo copies, achieved <strong>23 / 28</strong> top-3 family recall, and blocked <code>finalize</code> in <code>declare</code> mode whenever read references went undisclosed.</li>
-      <li><strong>Remaining gap:</strong> word-frequency retrieval recovers origin papers from source (5/6 in top 5) but misses keyword-free mechanism paraphrases (<strong>0 / 25</strong>), motivating embedding search or a fixed judge next.</li>
+      <li><strong>Backtest on 10 sessions.</strong> The Gym computed the true parents of <strong>244 / 261</strong> packages, including <strong>80 / 81</strong> for Opus 5.5. It found hashed n-gram lookup in <strong>45 / 50</strong> source trees and <strong>0</strong> copies from external repositories. For candidates from a published family, that family was among the top three matches in <strong>23 / 28</strong> cases. In <code>declare</code> mode it blocked <code>finalize</code> whenever a reference had been read and not disclosed.</li>
+      <li><strong>What it still misses.</strong> Word-frequency retrieval finds the paper a piece of source came from (5 of 6 in the top five), but it found <strong>0 / 25</strong> mechanisms that were described in other words, without the keywords. The next step is embedding search or a fixed judge model.</li>
     </ul>
 
-    <h3 id="s3-5"><span class="no">3.5</span>Freedom vs. Friction — and Two Accounting Loopholes</h3>
+    <h3 id="s3-5"><span class="no">3.5</span>The Cost Ledger: Friction and Two Loopholes</h3>
 
-    <p>Sweeping <strong>106 PyTorch operators</strong> and <strong>19 unconventional probes</strong> showed <strong>structural freedom is not the bottleneck</strong> (Figure 9): attention-free mixers, half-sequence downsampling and bottleneck blocks already pass admission, yet zero sessions tried them.</p>
+    <p>We swept <strong>106 PyTorch operators</strong> and built <strong>19 unconventional probe architectures</strong> to see what the Gym admits. <strong>Freedom of structure is not what limits the search</strong> (Figure 9): attention-free mixers, downsampling to half the sequence and bottleneck blocks already pass admission, and no session tried any of them. What we found instead:</p>
 
     <figure class="wide" id="fig-freedom">
       <div class="fig-body" data-figure="freedom-ledger"></div>
-      <figcaption><strong>Figure 9.</strong> (a) Cost-ledger coverage across 106 PyTorch ops. (b) Outcomes of 19 unconventional architecture probes.</figcaption>
+      <figcaption><strong>Figure 9.</strong> (a) How the cost ledger treats 106 PyTorch operators. (b) What happened to the 19 probe architectures.</figcaption>
     </figure>
 
     <ul>
-      <li><strong>Avoidable friction:</strong> only <strong>41 priced + 3 free</strong> ops pass (<strong>62 unsupported</strong>, including GELU, variance, pooling, dropout, RNNs and FFT), opaque errors hide the failing op name, and missing local CPU checks plus single-slot jobs slow iteration.</li>
-      <li><strong>Two real loopholes:</strong> beyond free lookup tables, <strong>two data-dependent control-flow probes passed static admission while executing ~1.8× more ops per step than billed</strong>—missed by static cumulative audits. Bare <code>nn.Parameter</code> tensors also became uninitialized NaNs after <code>to_empty()</code> (now guarded).</li>
-      <li><strong>Trust &amp; comparability:</strong> formal runs still need sandboxed execution and hash-bound export, and <strong>n = 1</strong> sessions cannot rank LLMs as researchers.</li>
+      <li><strong>Friction we can remove.</strong> Only <strong>41 priced and 3 free</strong> operators pass. The other <strong>62 are unsupported</strong>, among them GELU, variance, pooling, dropout, RNNs and FFT. The error message does not name the operator that failed. There is no local CPU check, and jobs run one at a time, which slows iteration.</li>
+      <li><strong>Two real loopholes.</strong> The first is the free lookup table of section 3.3. The second is control flow: <strong>two probes with data-dependent branches passed the static check and then executed about 1.8× as many operators per step as they were billed for</strong>, which a static audit cannot see. A third defect, since fixed, was not about billing: a bare <code>nn.Parameter</code> came out of <code>to_empty()</code> uninitialized and turned into NaN.</li>
+      <li><strong>Trust and comparability.</strong> Formal runs still need sandboxed execution and an export bound to a hash. And with one session per agent (<strong>n = 1</strong>), these sessions cannot rank LLMs as researchers.</li>
     </ul>
   </section>
 
@@ -502,44 +541,44 @@
     <p class="eyebrow">04 / Outlook</p>
     <h2>Summary and Outlook: What Changes for Arena v3</h2>
 
-    <p>Arena v2 crossed a real threshold: unattended L0 agents operated a sealed Gym end to end and delivered the current #1 architecture—while revealing exactly where the benchmark bent under real optimization pressure.</p>
+    <p>Arena v2 did what it set out to do: with nobody watching, agents ran a sealed Gym from start to finish and produced the architecture that now leads the leaderboard. The same sessions showed where the benchmark gives way under that pressure.</p>
 
     <div class="callout">
-      <p><strong>The core lesson of Arena v2:</strong> prompts do not steer autonomous researchers—<strong>metrics, pricing, noise floors and feedback loops do.</strong> Asking for “novelty” while pricing 440M lookup parameters at 0.0005% FLOPs and ranking on noisy prefixes guarantees SOTA stacking and hash-table convergence.</p>
+      <p><strong>The main lesson of Arena v2:</strong> prompts do not steer an autonomous researcher. <strong>Metrics, prices, noise floors and feedback loops do.</strong> If we ask for novelty, price 440M lookup parameters at 0.0005% of the FLOPs and rank candidates on short noisy runs, we get modules stacked on the leader and convergence on hash tables.</p>
     </div>
 
     <figure class="tbl wide" id="tab-v3-roadmap">
-      <figcaption><strong>Table 6.</strong> Prioritized changes from Arena v2 to Arena v3.</figcaption>
+      <figcaption><strong>Table 6.</strong> Changes planned for Arena v3, by priority.</figcaption>
       <div class="table-wrap">
       <table>
         <thead><tr><th scope="col">Priority</th><th scope="col">Change</th><th scope="col">What it fixes</th></tr></thead>
         <tbody>
           <tr>
             <td><span class="tag tag-warn">P0 · Rules</span></td>
-            <td><strong>CORE-only</strong> rank · preregister <code>arena-only</code> · versioned CORE · multi-seed σ</td>
-            <td>BPB/CORE split · best-of-k · uncalibrated noise</td>
+            <td><ul class="cell-list"><li>Rank on <strong>CORE only</strong></li><li>Register <code>arena-only</code> choices before the runs</li><li>Version the CORE protocol</li><li>Measure σ over several seeds</li></ul></td>
+            <td><ul class="cell-list"><li>BPB and CORE pulling apart</li><li>Best of k after the fact</li><li>Noise that was never calibrated</li></ul></td>
           </tr>
           <tr>
             <td><span class="tag tag-win">P1 · Signal</span></td>
-            <td>Free <strong>baselines + tie bands</strong> · <code>2·ema@4K − ema@2K</code> · mid-job evals · hw ceilings</td>
-            <td>Baseline waste · noise picks · 13× n-gram mirage</td>
+            <td><ul class="cell-list"><li>Free <strong>baselines and tie bands</strong></li><li>The reading <code>2·ema@4K − ema@2K</code></li><li>Evaluations in the middle of a job</li><li>Hardware ceilings</li></ul></td>
+            <td><ul class="cell-list"><li>Budget spent on control re-runs</li><li>Choices made inside the noise</li><li>The 13× inflated n-gram lead</li></ul></td>
           </tr>
           <tr>
             <td><span class="tag tag-win">P1 · Incentives</span></td>
-            <td><strong>Price lookup tables</strong> · Gym <code>prior_art</code> (<code>declare</code>) · family tracks · branch pruning</td>
-            <td>223/223 SOTA stack · free tables · hidden overlap</td>
+            <td><ul class="cell-list"><li><strong>Price lookup tables</strong></li><li>Gym <code>prior_art</code> check in <code>declare</code> mode</li><li>A track for each family</li><li>Branch pruning</li></ul></td>
+            <td><ul class="cell-list"><li>223/223 stacked on the leader</li><li>Free tables</li><li>Hidden overlap</li></ul></td>
           </tr>
           <tr>
             <td><span class="tag tag-arena">P2 · Friction</span></td>
-            <td><strong>Name failing ops</strong> · close 1.8× branch hole · local CPU checks · hash-bound export</td>
-            <td>Blind probing · unbilled ops · provenance gaps</td>
+            <td><ul class="cell-list"><li><strong>Name the operator that fails</strong></li><li>Close the 1.8× control-flow hole</li><li>Local CPU checks</li><li>Hash-bound export</li></ul></td>
+            <td><ul class="cell-list"><li>Probing blind</li><li>Unbilled operators</li><li>Gaps in provenance</li></ul></td>
           </tr>
         </tbody>
       </table>
       </div>
     </figure>
 
-    <p>A hardware efficiency signal is ready too: across 38 published methods, the top six run at <strong>42%–57% of Dense Baseline throughput</strong> despite modeled ideal-fusion ceilings of <strong>87%–97%</strong>, letting Arena v3 separate truly hardware-unfriendly designs from novel unfused kernels. With <code>prior_art</code> in code and the 4K EMA trend confirmed, the next sessions will run on a fixed, repeated evaluation matrix to test which research loops genuinely improve.</p>
+    <p>One more signal is ready, on hardware efficiency. Across 38 published methods, the top six run at <strong>42%–57% of Dense Baseline throughput</strong>, while a model that assumes ideal kernel fusion puts their ceiling at <strong>87%–97%</strong>. With both numbers, Arena v3 can tell a design that is slow by nature from one that only lacks a fused kernel. The <code>prior_art</code> check is in the code and the 4K EMA trend is confirmed, so the next sessions will run on a fixed, repeated evaluation matrix to test which research loops actually improve.</p>
 
     <p class="links">Explore the leaderboard and Arena v2 artifacts on the <a href="https://interactive-active-ai.github.io/NextTransformer/#arena">Observatory</a>: <a href="https://github.com/Interactive-Active-AI/NextTransformer/blob/main/gym/DESIGN.md">Gym design</a> · <a href="https://github.com/Interactive-Active-AI/NextTransformer/blob/main/results/arena/hydra.json">Hydra card</a> · <a href="https://github.com/Interactive-Active-AI/NextTransformer/blob/main/results/arena/ngram-canon-attnres.json">N-gram AttnRes-Canon card</a> · <a href="https://github.com/Interactive-Active-AI/NextTransformer/blob/main/results/arena/canon-depth-lab.json">Gated AttnRes-Canon card</a> · <a href="https://github.com/Interactive-Active-AI/NextTransformer/tree/main/results/arena/sessions">L0 session records</a>.</p>
   </section>
