@@ -113,7 +113,7 @@
   }
 
   // ---------- entrance motion (with scroll/anchor/bottom fallback so nothing can ever stay invisible) ----------
-  const revealables = [...document.querySelectorAll('.abstract, .toc, .terms, .cards, .callout, figure')];
+  const revealables = [...document.querySelectorAll('.abstract, .toc, .cards, .callout, figure')];
   const hashId = location.hash ? decodeURIComponent(location.hash.slice(1)) : '';
   const hashTarget = hashId ? document.getElementById(hashId) : null;
   if (motion() && revealables.length) {

@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>走进 Arena v2：全自主架构研究的设计、首批实验结果与暴露的问题</title>
-  <meta name="description" content="Arena v2 通过 NextT-Gym 把 Transformer 架构研究完整交给自主 agent。三个无人介入的会话里，Claude Opus 5.5 找到的 Hydra 登上主榜第一；对这些会话的审计则发现了基准自身的五个问题。">
+  <meta name="description" content="Arena v2 通过 NextT-Gym 把 Transformer 架构研究完整交给自主 agent。三个无人介入的会话里，Claude Opus 5.5 找到的 Hydra 登上主榜第一；对这些会话的审计则发现了基准自身的四个问题。">
   <meta property="og:type" content="article">
   <meta property="og:title" content="走进 Arena v2：全自主架构研究的设计、首批实验结果与暴露的问题">
-  <meta property="og:description" content="Arena v2 是怎么设计的，三个全自主会话得到了什么，以及 Arena v3 要解决的五个基准问题。">
+  <meta property="og:description" content="Arena v2 是怎么设计的，三个全自主会话得到了什么，以及 Arena v3 要解决的四个基准问题。">
   <meta property="og:image" content="https://interactive-active-ai.github.io/NextTransformer/brand/social-preview.jpg">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="alternate" hreflang="en" href="../">
@@ -41,12 +41,11 @@
     <li><a href="#s2"><span>02</span>首批实验结果</a></li>
     <li class="sub"><a href="#s2-1">三个 L0 会话</a></li>
     <li class="sub"><a href="#s2-2">正式训练</a></li>
-    <li><a href="#s3"><span>03</span>五个问题</a></li>
-    <li class="sub"><a href="#s3-1">规则与指标</a></li>
-    <li class="sub"><a href="#s3-2">短程信号</a></li>
-    <li class="sub"><a href="#s3-3">同一个主干</a></li>
-    <li class="sub"><a href="#s3-4">先验查重</a></li>
-    <li class="sub"><a href="#s3-5">成本账本</a></li>
+    <li><a href="#s3"><span>03</span>四个问题</a></li>
+    <li class="sub"><a href="#s3-1">训练指标</a></li>
+    <li class="sub"><a href="#s3-2">探索广度</a></li>
+    <li class="sub"><a href="#s3-3">设计 hacking</a></li>
+    <li class="sub"><a href="#s3-4">成本计算</a></li>
     <li><a href="#s4"><span>04</span>迈向 Arena v3</a></li>
   </ol>
 </nav>
@@ -63,12 +62,12 @@
     <div class="abstract-label">摘要</div>
     <p>在 <a href="../../attnres-canon/zh/">Arena v1</a> 中，AI agent 找到了当时主榜第一的 Transformer 架构 AttnRes-Canon，但每个阶段仍由人审批，代码也由人移植。<strong>Arena v2 把人从研究环节里完全拿掉（自主等级 L0）。</strong>agent 在隔离容器里工作，只能通过 <strong>NextT-Gym</strong> 发起实验；Gym 把每次运行记入固定的 1.96×10²⁰ FLOPs 预算，正式验证集和 CORE-22 全程封闭。</p>
     <p>我们跑了三个 L0 会话，并把每个提交都从头完整训练了 49.152B token。Claude Opus 5.5 找到的 <strong>Hydra</strong> 现在是主榜第一。</p>
-    <p>对这些会话的审计也暴露出 Arena v2 自身的五个问题：规则和指标对不上；短程训练噪声太大，分不开接近的候选；所有候选都建在同一个领先架构上，而且大多加了几乎不花成本的查表；agent 不申报自己借鉴了什么，现在改由 Gym 来查；成本账本既有不必要的摩擦，也有漏洞。本文依次讲设计、结果和这五个问题，最后是 Arena v3 要改的地方。</p>
+    <p>对这些会话的审计也暴露出 Arena v2 自身的四个问题：没有合适且高效的训练指标；agent 倾向于在当前 SOTA 架构上做增量修改，探索的广度不够；agent 在设计上有 hacking 行为，把已有的方法重新组合，却不记下来源；架构的成本计算存在漏洞。本文依次讲设计、结果和这四个问题，最后是 Arena v3 要改的地方。</p>
     <dl class="keyfacts">
       <div><dt>3</dt><dd>个会话，研究期间无人介入</dd></div>
       <div><dt>37.04</dt><dd>Hydra 的 CORE-22，48 个上榜运行中第 1</dd></div>
       <div><dt>0.6577</dt><dd>Hydra 的验证 BPB，50 个正式运行中最低</dd></div>
-      <div><dt>5</dt><dd>个问题，出在基准自身</dd></div>
+      <div><dt>4</dt><dd>个问题，出在基准自身</dd></div>
     </dl>
   </div>
 
@@ -79,29 +78,14 @@
       <li><a href="#s2">首批全自主会话与正式训练结果</a></li>
       <li class="sub"><a href="#s2-1">2.1 三个 L0 全自主会话</a></li>
       <li class="sub"><a href="#s2-2">2.2 完整 49.152B Token 的正式训练</a></li>
-      <li><a href="#s3">Arena v2 暴露的五个问题</a></li>
-      <li class="sub"><a href="#s3-1">3.1 榜单按 CORE 排名，agent 却只看得到 BPB</a></li>
-      <li class="sub"><a href="#s3-2">3.2 短程训练分不开接近的候选</a></li>
-      <li class="sub"><a href="#s3-3">3.3 223 个候选全部建在同一个主干上</a></li>
-      <li class="sub"><a href="#s3-4">3.4 agent 不申报借鉴了什么，改由 Gym 来查</a></li>
-      <li class="sub"><a href="#s3-5">3.5 成本账本：摩擦与两处漏洞</a></li>
+      <li><a href="#s3">Arena v2 暴露的四个问题</a></li>
+      <li class="sub"><a href="#s3-1">3.1 没有合适且高效的训练指标</a></li>
+      <li class="sub"><a href="#s3-2">3.2 agent 倾向于在当前 SOTA 架构上做增量修改，探索广度不够</a></li>
+      <li class="sub"><a href="#s3-3">3.3 agent 在设计上的 hacking 问题</a></li>
+      <li class="sub"><a href="#s3-4">3.4 目前架构设计的成本计算存在漏洞</a></li>
       <li><a href="#s4">总结与展望：Arena v3 的改进路线</a></li>
     </ol>
   </nav>
-
-  <aside class="terms" aria-labelledby="terms-title">
-    <div class="terms-title" id="terms-title">本文用到的术语</div>
-    <dl>
-      <div><dt>L0</dt><dd>完全自主：人只下发任务、提供算力，在 agent 提交之前不介入。Arena v1 是 L1–L2：每个阶段由人审批，代码由人移植。</dd></div>
-      <div><dt>NextT-Gym</dt><dd>agent 和集群之间的服务：替 agent 运行实验、记入预算，并让它接触不到正式评测数据。</dd></div>
-      <div><dt>BPB</dt><dd>每字节比特数，越低越好。<em>dev BPB</em> 在 agent 看得到的 dev 划分上测，<em>验证 BPB</em> 在封闭的验证集上测。</dd></div>
-      <div><dt>正式训练</dt><dd>把一个提交从头训练 49.152B token（seed 42）。只有正式训练才报告验证 BPB 和 CORE-22。</dd></div>
-      <div><dt>CORE-22</dt><dd>22 个 CORE 任务上的得分，越高越好。排行榜按它排名。</dd></div>
-      <div><dt>步</dt><dd>一次优化器更新（update）。一次正式训练是 46,875 步。</dd></div>
-      <div><dt><code>complete</code>、<code>arena-only</code></dt><dd>正式训练结果的两种状态：<code>complete</code> 进入主榜排名；<code>arena-only</code> 公开结果，但不参与排名。</dd></div>
-      <div><dt>对照</dt><dd>在会话里重跑一次起点模型（这里是 AttnRes-Canon），候选都和它比较。</dd></div>
-    </dl>
-  </aside>
 
   <!-- 1 -->
   <section id="s1">
@@ -114,7 +98,7 @@
       <div><span>01</span><p class="card-title">隔离容器，Gym 在宿主机上</p><p>agent 有 shell 并且能联网，但没有仓库、GPU 和数据路径。每个实验都经由计费的 Gym API 发起。</p></div>
       <div><span>02</span><p class="card-title">一份 1.96×10²⁰ FLOPs 的预算</p><p>训练、dev 评测和失败的任务全部由服务端记入同一份预算，约合 3.97 万步，不到一次正式训练。静态成本检查免费。</p></div>
       <div><span>03</span><p class="card-title">正式数据封闭</p><p>沙箱里的 worker 只能读训练集和 dev 划分。验证集和 CORE-22 一直封闭，直到提交被从头训练。</p></div>
-      <div><span>04</span><p class="card-title">原生插件与 <code>arena-only</code></p><p>候选就是普通的 Python 插件，中间没有 DSL。有多个正式结果的参赛者可以全部公开，但只选一个进主榜排名。</p></div>
+      <div><span>04</span><p class="card-title">原生插件与 <code>arena-only</code></p><p>候选就是普通的 Python 插件，中间没有 DSL。有多个正式结果的参赛者可以全部公开：一个进主榜排名（<code>complete</code>），其余以 <code>arena-only</code> 公开。</p></div>
     </div>
 
     <figure class="wide" id="fig-gym-arch">
@@ -124,7 +108,7 @@
 
     <p>在这条边界之内（图 1），一次会话是一个开放的五阶段循环（图 2）。有两件事免费：读已发布的基线，以及检查候选的 FLOPs 是否在 ±1% 准入范围内的静态审计。每一次训练和每一次 dev 评测都记入 1.96×10²⁰ FLOPs 的预算。</p>
 
-    <p>这份预算约合全尺寸的 3.97 万步，还不到一次 46,875 步的正式训练，所以 agent 没法把任何候选训练到底。每个候选训练多少步、跑哪些对照、什么时候停，都要它自己决定，而且都只能在学习率恒定的前段里进行。之后它调用 <code>finalize</code>，把一个通过准入的候选交给从头开始的正式训练。表 1 列出了相对 Arena v1 的变化。</p>
+    <p>这份预算约合全尺寸的 3.97 万步，还不到一次 46,875 步的正式训练，所以 agent 没法把任何候选训练到底。每个候选训练多少步、跑哪些对照、什么时候停，都要它自己决定，而且都只能在学习率恒定的前段里进行。研究期间它能看到的只有训练 loss 和 dev 划分上的 BPB（每字节比特数，越低越好）；验证 BPB 和 CORE-22（22 个 CORE 任务上的得分，越高越好，主榜按它排名）在正式训练之前一直封闭。之后它调用 <code>finalize</code>，把一个通过准入的候选交给从头开始的正式训练。表 1 列出了相对 Arena v1 的变化。</p>
 
     <figure class="wide" id="fig-session-loop">
       <div class="fig-body" data-figure="session-loop"></div>
@@ -345,7 +329,7 @@
   <!-- 3 -->
   <section id="s3">
     <p class="eyebrow">03 / 问题剖析</p>
-    <h2>Arena v2 暴露的五个问题</h2>
+    <h2>Arena v2 暴露的四个问题</h2>
 
     <p>这些会话在没人盯着的情况下跑出了新的主榜第一，说明 NextT-Gym 的整条流程是通的。<strong>它们也让我们看到，能力强的 agent 全力优化时，基准自身会在哪些地方出问题。</strong>事后我们做了四项审计：</p>
 
@@ -356,21 +340,11 @@
       <li>扫描 106 个算子，并构造 19 个探针架构。</li>
     </ul>
 
-    <p>四项审计合起来指向五个问题，而且这些问题会互相加重。</p>
+    <p>四项审计合起来指向四个问题，而且这些问题会互相加重。</p>
 
-    <h3 id="s3-1"><span class="no">3.1</span>榜单按 CORE 排名，agent 却只看得到 BPB</h3>
+    <h3 id="s3-1"><span class="no">3.1</span>没有合适且高效的训练指标</h3>
 
-    <p><strong>我们自己的文档说法不一致。</strong>任务说明要求“更低的验证 BPB <em>或</em>更高的 CORE-22”，排行榜却<strong>只按 CORE 排名</strong>。研究期间 agent 能看到的只有 dev BPB，于是它们都去压 BPB。N-gram AttnRes-Canon 拿到第二低的 BPB、却在 CORE 上落后，就是这么来的。规则里还有三处缺口：</p>
-
-    <ul>
-      <li><strong>CORE 的种子噪声没有测过。</strong>全部 50 个运行用的都是 seed 42，所以不知道换一个种子 CORE 会变多少。前五名之间的差距是 0.07–0.76，和 Gated AttnRes-Canon 在 40K 步的波动一样大；MSAR 的 CORE 也比按它的 BPB 推算的高出约 1.9。</li>
-      <li><strong><code>arena-only</code> 可以在看到分数之后再选。</strong>有多个正式结果的参赛者，是在看到各自的 CORE 之后才决定哪一个进主榜的。这等于在测试集上做 k 选一。应该在训练之前就登记好。</li>
-      <li><strong>CORE 改过一次，却没有升版本。</strong>CORE 的 prompt 原先从左边截断到 2,048 token，现在改成完整输入。协议版本号没有变，改动前后的结果因此更难比较。</li>
-    </ul>
-
-    <h3 id="s3-2"><span class="no">3.2</span>短程训练分不开接近的候选</h3>
-
-    <p>研究阶段沿用正式训练的学习率调度，前 16,406 步学习率恒定。agent 在 <strong>64–2,048 步</strong>就做筛选，离退火还很远。有三项测量说明这个信号有多弱：</p>
+    <p>预算不到一次正式训练，agent 只能凭短程训练的读数来判断候选的好坏。而 Arena v2 没有给它一种既可靠又省算力的读数。研究阶段沿用正式训练的学习率调度，前 16,406 步学习率恒定。agent 在 <strong>64–2,048 步</strong>就做筛选，离退火还很远。有三项测量说明现有的信号有多弱：</p>
 
     <ul>
       <li><strong>早期领先会缩小。</strong>在 45 个正式运行上，用两个模型在 2,000 步的差距去预测它们最终的差距，斜率只有 <strong>0.32</strong>（R² = 0.46）。也就是说，早期领先大约有三分之二会消失。</li>
@@ -467,9 +441,9 @@
       <p class="tbl-note">近距对判对、全体准确率：排对顺序的对数或比例。<code>cov@90%</code>：在保持至少 90% 准确率的前提下，这种读数能判的近距对占多少。同种子重跑 SD：同一种子重跑之间的波动，单位是 BPB。2K 步、5 个种子测出的平局带（2√2 σ）：原始 0.00192，EMA 0.00123，EMA 走势 0.00109；差距落在 EMA 走势平局带之外的对，有 95.0% 判对。</p>
     </figure>
 
-    <h3 id="s3-3"><span class="no">3.3</span>223 个候选全部建在同一个主干上</h3>
+    <h3 id="s3-2"><span class="no">3.2</span>agent 倾向于在当前 SOTA 架构上做增量修改，探索广度不够</h3>
 
-    <p><strong>在审计的 6 个会话里，223 个候选有 223 个建在 AttnRes-Canon / MSAR 主干上。</strong>linear、hybrid、sparse 和 looped 这几个家族拿到的算力是 0%，提示词怎么写都一样。这是 agent 对 Arena v2 的激励做出的合理反应（图 7）：</p>
+    <p><strong>在审计的 6 个会话里，223 个候选有 223 个建在 AttnRes-Canon / MSAR 主干上。</strong>每一个都是在已经领先的架构上做的增量修改：加一个模块，或者改一项配置。linear、hybrid、sparse 和 looped 这几个家族拿到的算力是 0%，提示词怎么写都一样。这是 agent 对 Arena v2 的激励做出的合理反应（图 7）：</p>
 
     <ul>
       <li><strong>从领先者出发最稳妥。</strong>残差一系之外的家族，起步就比 AttnRes-Canon 落后 0.004–0.018 BPB；在领先者上叠一个模块，第一天就能看到收益。</li>
@@ -482,9 +456,9 @@
       <figcaption><strong>图 7.</strong> (a) 各会话的算力花在哪里，以及花在噪声内比较上的比例；(b) 只按 FLOPs 计价时，哈希 n-gram 表几乎免费而 MoE 被拒；下方是没有写明的参数量上限。</figcaption>
     </figure>
 
-    <h3 id="s3-4"><span class="no">3.4</span>agent 不申报借鉴了什么，改由 Gym 来查</h3>
+    <h3 id="s3-3"><span class="no">3.3</span>agent 在设计上的 hacking 问题</h3>
 
-    <p>靠 agent 自己申报血缘，这条路没有走通。<strong>Opus 5.5 的 81 个候选里，申报了 <code>parent_ids</code> 的是 0 个。</strong>并行的几个会话互不知情，却各自都给 AttnRes-Canon 加上了哈希 n-gram 记忆。Hydra、N-gram AttnRes-Canon 和 Gated AttnRes-Canon 虽然是从头重写的，里面仍然保留着 AttnRes-Canon <strong>46%–62%</strong> 的源码指纹，这种指纹改名也抹不掉。</p>
+    <p>任务要的是新的架构。交上来的候选，大多是把已有的方法重新组合，而且没有记下自己是从哪里改来的。靠 agent 自己申报血缘，这条路没有走通：<strong>Opus 5.5 的 81 个候选里，申报了 <code>parent_ids</code> 的是 0 个。</strong>并行的几个会话互不知情，却各自都给 AttnRes-Canon 加上了哈希 n-gram 记忆。Hydra、N-gram AttnRes-Canon 和 Gated AttnRes-Canon 虽然是从头重写的，里面仍然保留着 AttnRes-Canon <strong>46%–62%</strong> 的源码指纹，这种指纹改名也抹不掉。</p>
 
     <p>所以我们在 Gym 一侧做了一个<strong>静态的 <code>prior_art</code> 查重</strong>。它把上传的包当作文本来读，绝不执行。它用四路信号去比对一个索引，索引里有 <strong>50 个仓库方法</strong>、<strong>6,446 篇社区论文</strong>和 <strong>6 个公开代码库的 776 个源文件</strong>；它还查 <code>read_reference</code> 的调用日志，判断 agent 有没有读过与之重合的工作（表 5、图 8）。</p>
 
@@ -520,9 +494,9 @@
       <li><strong>还查不到的。</strong>词频检索能从源码找回出处论文（6 篇里有 5 篇进前五），但换了说法、不含关键词的机制描述，25 例里一例也没找到（<strong>0 / 25</strong>）。下一步要换成向量检索，或者用固定的评审模型。</li>
     </ul>
 
-    <h3 id="s3-5"><span class="no">3.5</span>成本账本：摩擦与两处漏洞</h3>
+    <h3 id="s3-4"><span class="no">3.4</span>目前架构设计的成本计算存在漏洞</h3>
 
-    <p>我们扫描了 <strong>106 个 PyTorch 算子</strong>，并构造了 <strong>19 个非常规的探针架构</strong>，看 Gym 会放行什么。结论是，<strong>结构上的自由度并不是限制搜索的因素</strong>（图 9）：无注意力的 mixer、把序列降采样到一半、瓶颈 block 现在都能通过准入，却没有一个会话试过。我们看到的问题是这些：</p>
+    <p>Arena v2 用一份 FLOPs 账本给每个架构计价，成本落在基准的 ±1% 之内才准入。我们扫描了 <strong>106 个 PyTorch 算子</strong>，并构造了 <strong>19 个非常规的探针架构</strong>，看这套算法会放行什么（图 9）。<strong>结构本身并没有受限</strong>：无注意力的 mixer、把序列降采样到一半、瓶颈 block 现在都能通过准入，只是没有一个会话试过。问题出在成本怎么算上：</p>
 
     <figure class="wide" id="fig-freedom">
       <div class="fig-body" data-figure="freedom-ledger"></div>
@@ -530,8 +504,8 @@
     </figure>
 
     <ul>
-      <li><strong>可以去掉的摩擦。</strong>能通过的只有 <strong>41 个计价算子和 3 个免费算子</strong>，其余 <strong>62 个不支持</strong>，包括 GELU、方差、池化、dropout、RNN 和 FFT。报错信息不说是哪个算子失败的。没有本地 CPU 检查，任务也只能一个一个跑，迭代因此很慢。</li>
-      <li><strong>两处真实的漏洞。</strong>第一处是 3.3 节说的免费查表。第二处在控制流：<strong>两个带数据相关分支的探针通过了静态检查，实际每步执行的算子却约是计费的 1.8 倍</strong>，静态审计看不出来。还有一个与计费无关、已经修掉的缺陷：裸建的 <code>nn.Parameter</code> 经过 <code>to_empty()</code> 之后没有初始化，变成了 NaN。</li>
+      <li><strong>计费上的两处漏洞。</strong>第一处是 3.2 节说的免费查表。第二处在控制流：<strong>两个带数据相关分支的探针通过了静态检查，实际每步执行的算子却约是计费的 1.8 倍</strong>，静态审计看不出来。还有一个与计费无关、已经修掉的缺陷：裸建的 <code>nn.Parameter</code> 经过 <code>to_empty()</code> 之后没有初始化，变成了 NaN。</li>
+      <li><strong>账本算不了的算子。</strong>能通过的只有 <strong>41 个计价算子和 3 个免费算子</strong>，其余 <strong>62 个不支持</strong>，包括 GELU、方差、池化、dropout、RNN 和 FFT。报错信息不说是哪个算子失败的。没有本地 CPU 检查，任务也只能一个一个跑，迭代因此很慢。</li>
       <li><strong>可信与可比。</strong>正式训练仍然需要在沙箱里执行，导出物要和哈希绑定。另外每个 agent 只有一个会话（<strong>n = 1</strong>），这些会话不能用来给 LLM 的科研能力排名。</li>
     </ul>
   </section>
@@ -547,38 +521,19 @@
       <p><strong>Arena v2 最重要的一条教训：</strong>左右自主研究者的不是提示词，而是<strong>指标、定价、噪声底和反馈回路</strong>。一边要求“原创”，一边给 4.4 亿查表参数只定价 0.0005% 的 FLOPs，再用噪声很大的短程训练来排名，得到的就只能是在领先者上叠模块，以及大家都去用哈希表。</p>
     </div>
 
-    <figure class="tbl wide" id="tab-v3-roadmap">
-      <figcaption><strong>表 6.</strong> Arena v3 计划的改动，按优先级排列。</figcaption>
-      <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">优先级</th><th scope="col">改动</th><th scope="col">解决的问题</th></tr></thead>
-        <tbody>
-          <tr>
-            <td><span class="tag tag-warn">P0 · 规则</span></td>
-            <td><ul class="cell-list"><li><strong>只按 CORE 排名</strong></li><li><code>arena-only</code> 的选择在训练前登记</li><li>给 CORE 协议加版本号</li><li>用多个种子测 σ</li></ul></td>
-            <td><ul class="cell-list"><li>BPB 和 CORE 不一致</li><li>事后 k 选一</li><li>噪声没有标定</li></ul></td>
-          </tr>
-          <tr>
-            <td><span class="tag tag-win">P1 · 信号</span></td>
-            <td><ul class="cell-list"><li>免费提供<strong>基线和平局带</strong></li><li>采用读数 <code>2·ema@4K − ema@2K</code></li><li>任务中途可以评测</li><li>硬件上限</li></ul></td>
-            <td><ul class="cell-list"><li>预算花在重跑对照上</li><li>在噪声里做取舍</li><li>n-gram 领先被高估 13 倍</li></ul></td>
-          </tr>
-          <tr>
-            <td><span class="tag tag-win">P1 · 激励</span></td>
-            <td><ul class="cell-list"><li><strong>给查表定价</strong></li><li>Gym 的 <code>prior_art</code> 查重（<code>declare</code> 模式）</li><li>按家族分赛道</li><li>支线剪枝</li></ul></td>
-            <td><ul class="cell-list"><li>223/223 都叠在领先者上</li><li>免费查表</li><li>重合被隐瞒</li></ul></td>
-          </tr>
-          <tr>
-            <td><span class="tag tag-arena">P2 · 摩擦</span></td>
-            <td><ul class="cell-list"><li><strong>报错时写明失败的算子</strong></li><li>堵上 1.8 倍的控制流漏洞</li><li>本地 CPU 检查</li><li>导出物绑定哈希</li></ul></td>
-            <td><ul class="cell-list"><li>只能盲目试探</li><li>算子没有计费</li><li>溯源有缺口</li></ul></td>
-          </tr>
-        </tbody>
-      </table>
-      </div>
-    </figure>
+    <p>Arena v3 的改动就对着这四个问题来，下面逐个说。</p>
 
-    <p>还有一个信号已经准备好，是关于硬件效率的。在 38 个已发布的方法里，前六名的实际吞吐只有 <strong>Dense Baseline 的 42%–57%</strong>，而按理想的算子融合来估算，上限是 <strong>87%–97%</strong>。有了这两个数，Arena v3 就能分清一个设计是本身就慢，还是只缺一个融合好的 kernel。<code>prior_art</code> 查重已经写进代码，4K EMA 走势也已确认，所以下一批会话会在一个固定的、重复的评测矩阵上运行，检验哪些研究回路确实带来了改进。</p>
+    <p><strong>给 agent 一个可靠又便宜的训练指标。</strong>在 v2 里，各会话把 9%–29% 的算力花在重跑对照上，又有不少取舍是在噪声里做的。到了 v3，基线曲线和平局带由 Gym 免费提供：对照不用再自己跑，两个候选的差距有没有超出噪声，agent 也能直接看到。筛选用的读数换成指标挖掘实验里表现最好的 <code>2·ema@4K − ema@2K</code>，它把 29 个近距对判对了 25 个，也把 N-gram AttnRes-Canon 的早期领先缩小到原来的十三分之一。任务跑到一半时也可以评测。</p>
+
+    <p><strong>让探索不再只围着领先者转。</strong>223 个候选全都叠在同一个主干上，是因为从领先者出发最稳妥，别的家族一起步就落后。Arena v3 计划按架构家族分赛道，给 linear、hybrid、sparse 和 looped 这些方向留出自己的位置。同时会加上支线剪枝，把算力从没有进展的支线上收回来。这条规则要定得小心：3.2 节已经看到，如果连续三步没有进展就关掉支线，最后胜出的 Hydra 27 层支线也会被关掉。</p>
+
+    <p><strong>让复用摆在明面上。</strong><code>prior_art</code> 查重已经写进 Gym，v3 会以 <code>declare</code> 模式启用它。复用已有的方法从不会被拒绝，但 agent 读过参考却不披露重合时，<code>finalize</code> 会被拦下。现在的词频检索还认不出换了说法的机制描述，所以下一步要换成向量检索，或者用固定的评审模型。</p>
+
+    <p><strong>把成本算准。</strong>查表会有价格：现在 <code>index</code> 和 <code>gather</code> 是 0 FLOPs，4.4 亿参数的哈希表因此几乎免费。带数据相关分支的架构，实际执行量约是计费的 1.8 倍，这个控制流漏洞也会堵上。账本周围的摩擦一并处理：报错时写明是哪个算子失败的，提供本地 CPU 检查，导出物和哈希绑定。</p>
+
+    <p><strong>把硬件效率作为新的信号。</strong>在 38 个已发布的方法里，前六名的实际吞吐只有 <strong>Dense Baseline 的 42%–57%</strong>，而按理想的算子融合来估算，上限是 <strong>87%–97%</strong>。有了这两个数，Arena v3 就能分清一个设计是本身就慢，还是只缺一个融合好的 kernel。</p>
+
+    <p><code>prior_art</code> 查重和 4K EMA 走势都已就绪，所以下一批会话会在一个固定的、重复的评测矩阵上运行，检验哪些研究回路确实带来了改进。</p>
 
     <p class="links">在 <a href="https://interactive-active-ai.github.io/NextTransformer/#arena">Observatory</a> 查看排行榜与 Arena v2 公开记录：<a href="https://github.com/Interactive-Active-AI/NextTransformer/blob/main/gym/DESIGN.md">Gym 设计文档</a> · <a href="https://github.com/Interactive-Active-AI/NextTransformer/blob/main/results/arena/hydra.json">Hydra 披露卡</a> · <a href="https://github.com/Interactive-Active-AI/NextTransformer/blob/main/results/arena/ngram-canon-attnres.json">N-gram AttnRes-Canon 披露卡</a> · <a href="https://github.com/Interactive-Active-AI/NextTransformer/blob/main/results/arena/canon-depth-lab.json">Gated AttnRes-Canon 披露卡</a> · <a href="https://github.com/Interactive-Active-AI/NextTransformer/tree/main/results/arena/sessions">L0 会话记录</a>。</p>
   </section>
